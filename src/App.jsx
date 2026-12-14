@@ -1,0 +1,26 @@
+import {useState} from 'react';
+import {Bot,Braces,ChevronDown,Code2,FileCode2,Folder,FolderOpen,Languages,Play,Plus,Save,Send,Settings2,Sparkles,Terminal, X, Zap} from 'lucide-react';
+const starter = `const { Client, GatewayIntentBits } = require('discord.js');
+
+const client = new Client({
+  intents: [GatewayIntentBits.Guilds]
+});
+
+client.once('ready', () => {
+  console.log(`Logged in as ${client.user.tag}`);
+});
+
+// Keep your bot token in a secure server-side secret.
+`;
+export default function App(){
+ const [lang,setLang]=useState('ar'),[code,setCode]=useState(starter),[file,setFile]=useState('index.js'),[term,setTerm]=useState(true),[question,setQuestion]=useState(''),[messages,setMessages]=useState([]),[notice,setNotice]=useState('');
+ const ar=lang==='ar',t=(a,b)=>ar?a:b;
+ function download(){const blob=new Blob([code],{type:'text/javascript'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=file;a.click();URL.revokeObjectURL(url);setNotice(t('تم تنزيل الملف','File downloaded'));setTimeout(()=>setNotice(''),2500)}
+ function ask(e){e.preventDefault();if(!question.trim())return;setMessages(v=>[...v,{q:question.trim(),a:t('هذه واجهة المساعد التجريبية. ربط الذكاء الاصطناعي الحقيقي يحتاج إعداد خدمة خلفية ومفتاح API آمن. لا ترسل توكن البوت هنا.','This is the assistant preview. A real AI connection needs a backend and a securely stored API key. Never paste your bot token here.')}]);setQuestion('')}
+ return <div className="app" dir={ar?'rtl':'ltr'}>
+  <header><div className="brand"><span className="logo"><Zap size={20}/></span><div><b>NEXORA</b><small>STUDIO</small></div></div><div className="project"><Folder size={15}/>{t('مشروع جديد','New project')}<ChevronDown size={14}/></div><div className="spacer"/><span className="online">● {t('مساحة عمل محلية','Local workspace')}</span><button className="ghost" onClick={()=>setLang(ar?'en':'ar')}><Languages size={16}/>{ar?'EN':'عربي'}</button><button className="ghost" onClick={()=>setNotice(t('الإعدادات قريباً','Settings coming soon'))}><Settings2 size={17}/></button><button className="run" onClick={()=>setNotice(t('تشغيل البوتات يحتاج خادماً خلفياً','Bot execution requires a backend server'))}><Play size={14}/>{t('تشغيل','Run')}</button></header>
+  <div className="layout"><aside className="rail"><FolderOpen/><SearchIcon/><Braces/></aside><aside className="files"><div className="section">{t('المستكشف','EXPLORER')} <Plus size={15}/></div><b className="workspace">⌄ {t('مساحة العمل','WORKSPACE')}</b><div className="folder">⌄ <FolderOpen size={15}/> src</div>{['index.js','events.js','commands.js'].map(n=><button key={n} className={'file '+(file===n?'chosen':'')} onClick={()=>{setFile(n);if(n!=='index.js')setNotice(t('ملف تجريبي — يمكنك تنزيل الكود الحالي','Placeholder file — download current code'))}}><FileCode2 size={15}/>{n}</button>)}<div className="file"><Braces size={15}/> package.json</div><div className="file"><FileCode2 size={15}/> README.md</div><div className="safe">◇ {t('نسخة واجهة أولية','Frontend prototype')}</div></aside>
+  <main><div className="tab"><FileCode2 size={15}/>{file}<span className="spacer"/><button className="small" onClick={download}><Save size={15}/></button><button className="small" onClick={()=>setTerm(!term)}><Terminal size={15}/></button></div><div className="crumb">src　›　{file}<span>JavaScript</span></div><div className="editor"><div className="numbers">{code.split('\n').map((_,i)=><div key={i}>{i+1}</div>)}</div><textarea spellCheck="false" value={code} onChange={e=>setCode(e.target.value)} aria-label="JavaScript code editor"/></div>{term&&<section className="terminal"><div className="terminal-title">{t('الطرفية','TERMINAL')} <button className="small" onClick={()=>setTerm(false)}><X size={14}/></button></div><p><b>nexora</b> ~/project $ {t('جاهز للعمل','Ready')}</p><small>{t('هذه طرفية شكلية في النسخة الأولية.','This is a visual terminal in the prototype.')}</small></section>}<footer>JavaScript <span>UTF-8</span><span> NEXORA </span></footer></main>
+  <aside className="assistant"><div className="aihead"><span className="ai-logo"><Sparkles size={17}/></span><div><b>NEXORA AI</b><small>{t('مساعد البرمجة','Coding assistant')}</small></div><label>BETA</label></div><div className="welcome"><span className="orb"><Bot size={25}/></span><h3>{t('أهلاً بك في NEXORA','Welcome to NEXORA')}</h3><p>{t('اسأل عن JavaScript أو تطوير بوتات Discord.','Ask about JavaScript or Discord bot development.')}</p></div><div className="prompts">{[t('اشرح لي هذا الكود','Explain this code'),t('نظّم ملفات البوت','Organize bot files'),t('اكتشف الأخطاء','Find code bugs')].map(x=><button key={x} onClick={()=>setQuestion(x)}><Sparkles size={14}/>{x}</button>)}</div><div className="messages">{messages.map((m,i)=><article key={i}><b>{m.q}</b><p>{m.a}</p></article>)}</div><form onSubmit={ask}><textarea rows="2" value={question} onChange={e=>setQuestion(e.target.value)} placeholder={t('اكتب سؤالك هنا...','Ask anything...')}/><button aria-label="Send"><Send size={15}/></button></form><small className="warning">{t('لا ترسل كلمات مرور أو توكنات سرية.','Never send passwords or secret tokens.')}</small></aside></div>{notice&&<div className="toast">{notice}</div>}</div>
+}
+function SearchIcon(){return <span className="search-icon">⌕</span>}
