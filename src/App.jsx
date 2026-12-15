@@ -77,7 +77,9 @@ export default function App(){
        loadedUserId=null;
        setCloudReady(true);
      }
-     if(event!=='INITIAL_SESSION')setAuthReady(true);
+     // Any auth event (including INITIAL_SESSION) completes the initial auth check.
+     // Supabase restores the persisted session automatically on page reload.
+     setAuthReady(true);
    });
    supabase.auth.getSession().then(async({data,error})=>{
      if(!alive)return;
