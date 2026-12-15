@@ -1,11 +1,17 @@
 import React, { forwardRef, useImperativeHandle, useRef, useState } from 'react';
-import { WebContainer } from '@webcontainer/api';
 import { Play, Square, Terminal } from 'lucide-react';
 
 let webContainerPromise;
 
-function getContainer() {
-  if (!webContainerPromise) webContainerPromise = WebContainer.boot();
+async function getContainer() {
+  if (!webContainerPromise) {
+    webContainerPromise = import('@webcontainer/api')
+      .then(({ WebContainer }) => WebContainer.boot())
+      .catch(error => {
+        webContainerPromise = null;
+        throw error;
+      });
+  }
   return webContainerPromise;
 }
 
