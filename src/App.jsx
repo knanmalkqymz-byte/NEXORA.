@@ -125,6 +125,7 @@ export default function App(){
        setConfirmNewPassword('');
      }
      if(current){
+       if(loadedUserId!==current.id)setCloudReady(false);
        queueMicrotask(()=>{if(alive)loadWorkspace(current);});
      }else{
        loadedUserId=null;
