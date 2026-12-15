@@ -38,3 +38,20 @@
 @media(max-width:700px){.nexora-auth-card{padding:22px}.nexora-auth-logo{font-size:26px}}
 
 .monaco-editor-wrap{display:block;width:100%;padding:0;overflow:hidden;min-height:160px;background:#1e1e1e}.monaco-editor-wrap>section{height:100%}
+
+/* NEXORA Node.js host connection */
+.server-setting{display:grid;gap:10px;margin-top:18px}
+.server-setting label,.host-controls label{font-size:11px;color:#aeb6cc}
+.server-setting input,.host-controls input{width:100%;min-width:0;background:#0b0e18;border:1px solid #383d55;color:#f3f4fb;border-radius:8px;padding:11px;outline:0;direction:ltr;text-align:left;font:11px 'IBM Plex Mono',monospace}
+.server-setting input:focus,.host-controls input:focus{border-color:#8d7be8}
+.server-setting .run{justify-self:start}
+.server-status.online,.host-result.online{color:#81d5a9}
+.server-status.offline,.host-result.offline{color:#ff9292}
+.server-status.checking,.host-result.checking{color:#e8c779}
+.host-controls{display:grid;gap:10px;padding:0 13px;flex-shrink:0}
+.host-controls .run{justify-self:stretch}
+.host-result{padding:11px;border:1px solid #30334a;background:#171b2a;border-radius:8px;color:#aeb6cc;font-size:10px;line-height:1.7;overflow-wrap:anywhere}
+.host-features{padding:18px 14px;display:grid;gap:10px;color:#aeb6cc;font-size:10px}
+.host-features b{color:#e6e8f2;font-size:11px}
+.host-features p{margin:0;line-height:1.6}
+@media(max-width:700px){.host-controls{padding:0 12px}.host-features{padding:12px}.host-result{padding:8px}}
