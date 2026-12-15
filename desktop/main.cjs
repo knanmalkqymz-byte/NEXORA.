@@ -23,7 +23,7 @@ function safePath(root, relative) {
 async function syncProject(files, folders) {
   const root = projectRoot();
   await fs.mkdir(root, { recursive: true });
-  for (const folder of folders || []) await fs.mkdir(safePath(root, folder + '/.nexora-placeholder'), { recursive: true }).catch(()=>{});
+  for (const folder of folders || []) await fs.mkdir(safePath(root, folder), { recursive: true });
   for (const file of files || []) {
     if (!file?.name || typeof file.content !== 'string') continue;
     if (file.content.length > 2 * 1024 * 1024) throw new Error('الملف أكبر من الحد المسموح.');
@@ -43,31 +43,28 @@ function stopActive() {
   return true;
 }
 function findNode() {
-  try {
-    const command = process.platform === 'win32' ? 'where.exe' : 'which';
-    const result = execFileSync(command, ['node'], { encoding: 'utf8', windowsHide: true }).trim();
-    const first = result.split(/\r?\n/)[0];
-    if (first) return first;
-  } catch {}
-  throw new Error('ثبّت Node.js LTS على Windows أولاً، ثم أعد فتح NEXORA.');
+  const binary = process.platform === 'win32' ? 'node.exe' : 'bin/node';
+  const candidates = [
+    path.join(app.getAppPath(), 'node_modules', 'node', 'bin', binary),
+    path.join(__dirname, '..', 'node_modules', 'node', 'bin', binary)
+  ];
+  for (const candidate of candidates) {
+    try { require('node:fs').accessSync(candidate); return candidate; } catch {}
+  }
+  throw new Error('تعذر العثور على Node.js المرفق بالتطبيق. أعد تثبيت NEXORA.');
+}
+function npmCli() {
+  const candidate = path.join(app.getAppPath(), 'node_modules', 'npm', 'bin', 'npm-cli.js');
+  try { require('node:fs').accessSync(candidate); return candidate; }
+  catch { throw new Error('تعذر العثور على npm المرفق بالتطبيق. أعد تثبيت NEXORA.'); }
 }
 function launchNpm(args, cwd, executable = 'npm') {
-  if (process.platform === 'win32') {
-    const safeArgs = args.map(arg => {
-      if (!/^[\w@./:=+,-]+$/.test(String(arg))) throw new Error('وسيط npm غير مسموح.');
-      return String(arg);
-    });
-    const child = spawn('cmd.exe', ['/d', '/s', '/c', executable + '.cmd ' + safeArgs.join(' ')], {
-      cwd, windowsHide: true, shell: false, env: { ...process.env, FORCE_COLOR: '0' }
-    });
-    active = child;
-    child.stdout.on('data', b => send('nexora:output', b.toString()));
-    child.stderr.on('data', b => send('nexora:output', b.toString()));
-    child.on('error', e => send('nexora:output', '\r\n[خطأ] ' + e.message + '\r\n'));
-    child.on('close', code => { if (active === child) active = null; send('nexora:exit', { code }); });
-    return { pid: child.pid };
-  }
-  return launch(executable, args, cwd);
+  const safeArgs = args.map(arg => {
+    if (!/^[\w@./:=+,-]+$/.test(String(arg))) throw new Error('وسيط npm غير مسموح.');
+    return String(arg);
+  });
+  const npmArgs = executable === 'npx' ? [npmCli(), 'exec', '--', ...safeArgs] : [npmCli(), ...safeArgs];
+  return launch(findNode(), npmArgs, cwd);
 }
 function launch(executable, args, cwd) {
   if (active) stopActive();
