@@ -28,10 +28,13 @@ export default function App(){
  const [fontSize,setFontSize]=useState(savedWorkspace.fontSize || 13);
  const [wordWrap,setWordWrap]=useState(savedWorkspace.wordWrap ?? true);
  const [files,setFiles]=useState(Array.isArray(savedWorkspace.files) && savedWorkspace.files.length ? savedWorkspace.files : starterFiles);
+ const [folders,setFolders]=useState(Array.isArray(savedWorkspace.folders)?savedWorkspace.folders:[]);
  const [activeId,setActiveId]=useState(savedWorkspace.activeId ?? (savedWorkspace.files?.[0]?.id || 'welcome-readme'));
  const [newName,setNewName]=useState('');
  const [showNew,setShowNew]=useState(false);
- const [term,setTerm]=useState(false);
+ const [showFolderModal,setShowFolderModal]=useState(false);
+ const [terminals,setTerminals]=useState([{id:'terminal-1',name:'Terminal 1'}]);
+ const [activeTerminal,setActiveTerminal]=useState('terminal-1');
  const [question,setQuestion]=useState('');
  const [messages,setMessages]=useState(Array.isArray(savedWorkspace.messages) ? savedWorkspace.messages : []);
  const [aiLoading,setAiLoading]=useState(false);
@@ -66,6 +69,7 @@ export default function App(){
        if(!error&&row?.workspace){
          const w=row.workspace;
          if(Array.isArray(w.files))setFiles(w.files);
+         if(Array.isArray(w.folders))setFolders(w.folders);
          if(w.activeId!==undefined)setActiveId(w.activeId);
          if(Array.isArray(w.messages))setMessages(w.messages);
          if(w.lang)setLang(w.lang);
@@ -105,7 +109,7 @@ export default function App(){
  },[]);
  useEffect(()=>{try{localStorage.setItem(SERVER_STORAGE_KEY,serverUrl.trim());}catch{}},[serverUrl]);
  useEffect(()=>{
-   const workspace={files,activeId,messages,lang,theme,fontSize,wordWrap};
+   const workspace={files,folders,activeId,messages,lang,theme,fontSize,wordWrap};
    try{localStorage.setItem(STORAGE_KEY,JSON.stringify(workspace));setSaveState('saved');}catch{setSaveState('error');}
    if(user&&supabase&&cloudReady){setSaveState('syncing');const timer=window.setTimeout(async()=>{const {error}=await supabase.from('nexora_workspaces').upsert({user_id:user.id,workspace,updated_at:new Date().toISOString()},{onConflict:'user_id'});setSaveState(error?'error':'saved');},700);return ()=>window.clearTimeout(timer);}
  },[files,activeId,messages,lang,theme,fontSize,wordWrap,user,cloudReady]);
@@ -159,7 +163,18 @@ export default function App(){
    const item={id:Date.now()+Math.random(),name,content:''};
    setFiles(v=>[...v,item]);setActiveId(item.id);setNewName('');setShowNew(false);setShowFiles(false);
  }
- function updateCode(value){setFiles(v=>v.map(f=>f.id===activeId?{...f,content:value}:f))}
+ function createFolder(e){
+   e?.preventDefault();
+   const name=newName.trim().replace(/^\/+|\/+$/g,'');
+   if(!name || name.split('/').some(part=>!part || part==='.' || part==='..'))return;
+   if(folders.includes(name) || files.some(f=>f.name===name)){notify(t('يوجد مجلد أو ملف بهذا الاسم','A folder or file with this name already exists'));return;}
+   const parts=name.split('/');
+   const paths=parts.map((_,i)=>parts.slice(0,i+1).join('/'));
+   setFolders(v=>[...new Set([...v,...paths])]);setNewName('');setShowNew(false);setShowFiles(false);
+ }
+ function addTerminal(){const id='terminal-'+Date.now();setTerminals(v=>[...v,{id,name:'Terminal '+(v.length+1)}]);setActiveTerminal(id);}
+ function removeTerminal(id){if(terminals.length===1){notify(t('يجب إبقاء نافذة Terminal واحدة على الأقل','Keep at least one terminal'));return;}setTerminals(v=>v.filter(x=>x.id!==id));if(activeTerminal===id)setActiveTerminal(terminals.find(x=>x.id!==id)?.id||'terminal-1');}
+  function updateCode(value){setFiles(v=>v.map(f=>f.id===activeId?{...f,content:value}:f))}
  function download(){
    if(!active)return;
    const blob=new Blob([active.content],{type:'text/plain;charset=utf-8'});
@@ -192,15 +207,16 @@ export default function App(){
    <button className="ghost" onClick={()=>setPage(page==='settings'?'editor':'settings')}><Settings2 size={16}/><span className="header-label">{t('الإعدادات','Settings')}</span></button>
    <button className="ghost" onClick={()=>setLang(ar?'en':'ar')}><Languages size={16}/>{ar?'EN':'عربي'}</button>
    <button className="ghost" onClick={()=>setShowNew(true)}><FilePlus2 size={16}/><span className="header-label">{t('ملف جديد','New file')}</span></button>
-   <button className="run" onClick={()=>runtimeRef.current?.run()}><Play size={14}/>{t('تشغيل','Run')}</button>
+   <button className="run" onClick={()=>runtimeRef.current?.[activeTerminal]?.run()}><Play size={14}/>{t('تشغيل','Run')}</button>
   </header>
   <div className="layout">
    <aside className="rail"><FolderOpen/><Braces/><Code2/></aside>
    <aside className="files">
-    <div className="section">{t('المستكشف','EXPLORER')}<button className="small" onClick={()=>setShowNew(true)} aria-label="New file"><Plus size={15}/></button></div>
+    <div className="section">{t('المستكشف','EXPLORER')}<div className="explorer-actions"><button className="small" onClick={()=>{setNewName('');setShowNew(true)}} title={t('ملف جديد','New file')}><FilePlus2 size={14}/></button><button className="small" onClick={()=>{setNewName('');setShowFolderModal(true)}} title={t('مجلد جديد','New folder')}><FolderOpen size={14}/></button></div></div>
     <b className="workspace">⌄ {t('مساحة العمل','WORKSPACE')}</b>
-    {files.length===0 ? <div className="empty-files">{t('لا توجد ملفات بعد','No files yet')}<button onClick={()=>setShowNew(true)}><Plus size={13}/>{t('إنشاء ملف','Create file')}</button></div> :
-      files.map(f=>{const Icon=iconFor(f.name);return <div className="file-row" key={f.id}><button className={'file '+(activeId===f.id?'chosen':'')} onClick={()=>{setActiveId(f.id);setShowFiles(false)}}><Icon size={15}/>{f.name}</button><button className="delete-file" title={t('حذف','Delete')} onClick={()=>{setFiles(v=>v.filter(x=>x.id!==f.id));if(activeId===f.id)setActiveId(null)}}><Trash2 size={13}/></button></div>})}
+    {folders.map(folder=><div className="file-row" key={'folder-'+folder}><span className="file folder-entry" style={{paddingInlineStart:8+(folder.split('/').length-1)*12}}><Folder size={15}/>{folder}</span><button className="delete-file" title={t('حذف المجلد','Delete folder')} onClick={()=>{setFolders(v=>v.filter(x=>x!==folder&&!x.startsWith(folder+'/')));setFiles(v=>v.filter(x=>!x.name.startsWith(folder+'/')));if(active&&active.name.startsWith(folder+'/'))setActiveId(null)}}><Trash2 size={13}/></button></div>)}
+    {files.length===0 && folders.length===0 ? <div className="empty-files">{t('لا توجد ملفات بعد','No files yet')}<button onClick={()=>setShowNew(true)}><Plus size={13}/>{t('إنشاء ملف','Create file')}</button></div> :
+      files.map(f=>{const Icon=iconFor(f.name);return <div className="file-row" key={f.id}><button className={'file '+(activeId===f.id?'chosen':'')} style={{paddingInlineStart:8+(f.name.split('/').length-1)*12}} onClick={()=>{setActiveId(f.id);setShowFiles(false)}}><Icon size={15}/>{f.name}</button><button className="delete-file" title={t('حذف','Delete')} onClick={()=>{setFiles(v=>v.filter(x=>x.id!==f.id));if(activeId===f.id)setActiveId(null)}}><Trash2 size={13}/></button></div>})}
     <div className="safe">◇ {t('حفظ تلقائي على هذا الجهاز','Auto-save on this device')}</div>
    </aside>
    <main className={page==='settings'?'settings-view':''}>
@@ -218,13 +234,16 @@ export default function App(){
      {active ? <><FileCode2 size={15}/>{active.name}</> : <><Code2 size={15}/>{t('محرر فارغ','Empty editor')}</>}
      <span className="spacer"/>
      <button className="small" disabled={!active} onClick={download}><Save size={15}/></button>
-     <button className="small" onClick={()=>setTerm(!term)}><Terminal size={15}/></button>
+     <button className="small" onClick={addTerminal} title="New terminal"><Terminal size={15}/></button>
     </div>
     {showFiles&&<div className="mobile-file-list">{files.map(f=><button key={f.id} onClick={()=>{setActiveId(f.id);setShowFiles(false)}}>{f.name}</button>)}<button onClick={()=>{setShowNew(true);setShowFiles(false)}}><Plus size={14}/>{t('ملف جديد','New file')}</button></div>}
     <div className="crumb">{active ? active.name.split('/').join('　›　') : t('ابدأ بإنشاء ملف جديد','Create a file to get started')}<span>{active?languageFor(active.name):'NEXORA'}</span></div>
     {active ? <div className="editor monaco-editor-wrap"><Editor height="100%" language={monacoLanguage(active.name)} theme={theme==='light'?'light':'vs-dark'} value={active.content} onChange={value=>updateCode(value ?? '')} options={{fontSize, minimap:{enabled:true}, wordWrap:wordWrap?'on':'off', automaticLayout:true, tabSize:2, scrollBeyondLastLine:false, padding:{top:12}, fontFamily:"'IBM Plex Mono', monospace", smoothScrolling:true, cursorBlinking:'smooth', renderLineHighlight:'all'}} /></div> :
       <div className="blank-state"><div className="blank-icon"><Braces size={30}/></div><h2>{t('مساحة عملك جاهزة','Your workspace is ready')}</h2><p>{t('ابدأ بإنشاء ملف JavaScript أو JSON أو أي ملف تحتاجه.','Create a JavaScript, JSON, or any file you need to begin.')}</p><button className="run" onClick={()=>setShowNew(true)}><Plus size={15}/>{t('إنشاء أول ملف','Create your first file')}</button></div>}
-    {term&&<section className="terminal"><div className="terminal-title">{t('الطرفية','TERMINAL')}<button className="small" onClick={()=>setTerm(false)}><X size={14}/></button></div><p><b>nexora</b> ~/project $ {t('جاهز للعمل','Ready')}</p><small>{t('اتصل بخادم NEXORA من اللوحة الجانبية. تنفيذ الأوامر سيُفعّل بعد تجهيز مشغّل مشاريع معزول وآمن.','Connect to NEXORA server from the side panel. Commands will be enabled after a secure isolated project runner is ready.')}</small></section>}
+    <section className="terminal-dock">
+      <div className="terminal-tabs"><b><Terminal size={14}/> TERMINAL</b>{terminals.map(item=><button key={item.id} className={'terminal-tab '+(activeTerminal===item.id?'active':'')} onClick={()=>setActiveTerminal(item.id)}>{item.name}<span onClick={e=>{e.stopPropagation();removeTerminal(item.id)}}>×</span></button>)}<button className="terminal-add" onClick={addTerminal}><Plus size={14}/>{t('إنشاء Terminal جديد','New terminal')}</button></div>
+      {terminals.map(item=><div key={item.id} className="terminal-session" style={{display:activeTerminal===item.id?'block':'none'}}><BrowserRuntime ref={node=>{if(node)runtimeRef.current[item.id]=node;else delete runtimeRef.current[item.id];}} files={files} folders={folders}/></div>)}
+    </section>
     <footer>{active?languageFor(active.name):'NEXORA'}<span>UTF-8</span><span>{saveState==='saved'?t('تم الحفظ','Saved'):t('تعذر الحفظ','Save error')}</span><span> {files.length} {t('ملفات','files')} </span></footer>
    </main>
    <aside className="assistant">
@@ -235,6 +254,7 @@ export default function App(){
    </aside>
   </div>
   {showNew&&<div className="modal-backdrop" onClick={()=>setShowNew(false)}><form className="new-file-modal" onClick={e=>e.stopPropagation()} onSubmit={createFile}><button type="button" className="modal-close" onClick={()=>setShowNew(false)}><X size={17}/></button><h3>{t('إنشاء ملف جديد','Create new file')}</h3><p>{t('اكتب الاسم مع الامتداد، مثل index.js أو config.json','Enter a filename with extension, e.g. index.js or config.json')}</p><input autoFocus value={newName} onChange={e=>setNewName(e.target.value)} placeholder="index.js" /><button className="run" type="submit" disabled={!newName.trim()}><Plus size={15}/>{t('إنشاء الملف','Create file')}</button></form></div>}
+  {showFolderModal&&<div className="modal-backdrop" onClick={()=>setShowFolderModal(false)}><form className="new-file-modal" onClick={e=>e.stopPropagation()} onSubmit={e=>{createFolder(e);setShowFolderModal(false)}}><button type="button" className="modal-close" onClick={()=>setShowFolderModal(false)}><X size={17}/></button><h3>{t('إنشاء مجلد جديد','Create new folder')}</h3><p>{t('اكتب اسم المجلد أو مساره مثل src/components','Enter a folder name or path, e.g. src/components')}</p><input autoFocus value={newName} onChange={e=>setNewName(e.target.value)} placeholder="src/components"/><button className="run" type="submit" disabled={!newName.trim()}><FolderOpen size={15}/>{t('إنشاء المجلد','Create folder')}</button></form></div>}
   {notice&&<div className="toast">{notice}</div>}
 
   {(!authReady || !user) && <div className="nexora-auth-screen">
