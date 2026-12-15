@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import BrowserRuntime from './BrowserRuntime.jsx';
 import Editor from '@monaco-editor/react';
 import { supabase } from './supabase.js';
-import { Bot, Braces, ChevronDown, Code2, FileCode2, FileJson, FilePlus2, Folder, FolderOpen, Languages, Play, Plus, Save, Send, Settings2, Sparkles, Terminal, X, Zap, Trash2 } from 'lucide-react';
+import { Bot, Braces, ChevronDown, Code2, FileCode2, FileJson, FilePlus2, FileText, Folder, FolderOpen, Languages, Play, Plus, Save, Send, Settings2, Sparkles, Terminal, X, Zap, Trash2 } from 'lucide-react';
 
 const starterFiles = [{id:'welcome-readme',name:'README.md',content:'# NEXORA Studio\\n\\nمرحباً بك! أنشئ ملفاتك من المستكشف، واكتب طلبك إلى NEXORA AI ليقوم بإنشاء الملفات وتعديلها داخل مساحة العمل.\\n'}];
 const STORAGE_KEY = 'nexora.workspace.v1';
@@ -17,7 +17,7 @@ const languageFor = (name='') => {
   const ext = name.split('.').pop().toLowerCase();
   return ({js:'JavaScript',jsx:'React JSX',ts:'TypeScript',tsx:'React TSX',json:'JSON',md:'Markdown',html:'HTML',css:'CSS',py:'Python',txt:'Plain Text',yml:'YAML',yaml:'YAML',env:'Environment'}[ext] || 'Plain Text');
 };
-const iconFor = (name='') => name.endsWith('.json') ? FileJson : FileCode2;
+const iconFor = (name='') => { const ext=name.split('.').pop().toLowerCase(); return ext==='json'?FileJson:['md','txt'].includes(ext)?FileText:ext==='css'?Braces:FileCode2; };
 const monacoLanguage = (name='') => ({js:'javascript',jsx:'javascript',ts:'typescript',tsx:'typescript',json:'json',md:'markdown',html:'html',css:'css',py:'python',yml:'yaml',yaml:'yaml',xml:'xml',sql:'sql',sh:'shell'}[name.split('.').pop().toLowerCase()] || 'plaintext');
 
 export default function App(){
