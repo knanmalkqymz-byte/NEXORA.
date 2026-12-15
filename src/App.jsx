@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import BrowserRuntime from './BrowserRuntime.jsx';
 import Editor from '@monaco-editor/react';
 import { supabase } from './supabase.js';
-import { Bot, Braces, ChevronDown, Code2, FileCode2, FileJson, FilePlus2, FileText, Folder, FolderOpen, Languages, Play, Plus, Save, Send, Settings2, Sparkles, Terminal, X, Zap, Trash2 } from 'lucide-react';
+import { Bot, Braces, ChevronDown, Code2, FileCode2, FileJson, FilePlus2, FileText, Folder, FolderOpen, Languages, Play, Plus, Save, Send, Search, Settings2, Sparkles, Terminal, X, Zap, Trash2 } from 'lucide-react';
 
 const starterFiles = [{id:'welcome-readme',name:'README.md',content:'# NEXORA Studio\\n\\nمرحباً بك! أنشئ ملفاتك من المستكشف، واكتب طلبك إلى NEXORA AI ليقوم بإنشاء الملفات وتعديلها داخل مساحة العمل.\\n'}];
 const STORAGE_KEY = 'nexora.workspace.v1';
@@ -23,6 +23,7 @@ const monacoLanguage = (name='') => ({js:'javascript',jsx:'javascript',ts:'types
 
 export default function App(){
  const runtimeRef=useRef({});
+ const editorRef=useRef(null);
  const cloudSaveQueueRef=useRef(Promise.resolve());
  const workspaceSnapshotRef=useRef(null);
  const persistenceContextRef=useRef({user:null,cloudReady:false});
@@ -37,6 +38,12 @@ export default function App(){
  const [newName,setNewName]=useState('');
  const [showNew,setShowNew]=useState(false);
  const [showFolderModal,setShowFolderModal]=useState(false);
+ const [showQuickOpen,setShowQuickOpen]=useState(false);
+ const [quickOpenQuery,setQuickOpenQuery]=useState('');
+ const [showGlobalSearch,setShowGlobalSearch]=useState(false);
+ const [globalSearchQuery,setGlobalSearchQuery]=useState('');
+ const [showCommandPalette,setShowCommandPalette]=useState(false);
+ const [commandQuery,setCommandQuery]=useState('');
  const [terminals,setTerminals]=useState([{id:'terminal-1',name:'Terminal 1'}]);
  const [activeTerminal,setActiveTerminal]=useState('terminal-1');
  const [question,setQuestion]=useState('');
@@ -368,6 +375,64 @@ async function signOut(){if(supabase)await supabase.auth.signOut();setUser(null)
    a.href=url;a.download=active.name.split('/').pop();a.click();URL.revokeObjectURL(url);
    notify(t('تم تنزيل '+active.name,'Downloaded '+active.name));
  }
+ async function saveWorkspaceNow(){
+   const context=persistenceContextRef.current;
+   const workspace=workspaceSnapshotRef.current;
+   if(!workspace)return;
+   try{
+     localStorage.setItem(workspaceStorageKey(context.user?.id),JSON.stringify(workspace));
+     if(context.user&&supabase){
+       if(!context.cloudReady||cloudLoadError)throw new Error('الحفظ السحابي غير جاهز. احتفظنا بنسخة محلية.');
+       setSaveState('syncing');
+       const saveTask=cloudSaveQueueRef.current.catch(()=>{}).then(async()=>{
+         const {error}=await supabase.from('nexora_workspaces').upsert({
+           user_id:context.user.id,workspace,updated_at:new Date().toISOString()
+         },{onConflict:'user_id'});
+         if(error)throw error;
+       });
+       cloudSaveQueueRef.current=saveTask;
+       await saveTask;
+     }
+     setSaveState('saved');
+     notify(t('تم حفظ مساحة العمل','Workspace saved'));
+   }catch(error){
+     setSaveState('error');
+     notify(t('حُفظت نسخة محلية، لكن تعذر الحفظ السحابي','Saved locally, but cloud save failed'));
+     console.error('Manual workspace save failed:',error);
+   }
+ }
+ useEffect(()=>{
+   const handleShortcut=(event)=>{
+     const modifier=event.ctrlKey||event.metaKey;
+     if(!modifier||event.altKey)return;
+     const key=event.key.toLowerCase();
+     const target=event.target;
+     const isEditor=Boolean(target?.closest?.('.monaco-editor'));
+     const isTypingField=!isEditor&&Boolean(target?.closest?.('input, textarea, select, [contenteditable="true"]'));
+     if(key==='s'){
+       event.preventDefault();
+       if(event.shiftKey)download();else saveWorkspaceNow();
+       return;
+     }
+     if(isTypingField)return;
+     if(key==='f'&&event.shiftKey){event.preventDefault();setShowGlobalSearch(true);setGlobalSearchQuery('');return;}
+     if(key==='f'){event.preventDefault();editorRef.current?.getAction('actions.find')?.run();return;}
+     if(key==='h'){event.preventDefault();editorRef.current?.getAction('editor.action.startFindReplaceAction')?.run();return;}
+     if(key==='p'&&event.shiftKey){event.preventDefault();setShowCommandPalette(true);setCommandQuery('');return;}
+     if(key==='p'){event.preventDefault();setShowQuickOpen(true);setQuickOpenQuery('');return;}
+     if(key==='n'&&!event.shiftKey){event.preventDefault();setNewName('');setShowNew(true);return;}
+   };
+   const handleEscape=(event)=>{
+     if(event.key!=='Escape')return;
+     setShowQuickOpen(false);setShowGlobalSearch(false);setShowCommandPalette(false);
+   };
+   window.addEventListener('keydown',handleShortcut);
+   window.addEventListener('keydown',handleEscape);
+   return ()=>{
+     window.removeEventListener('keydown',handleShortcut);
+     window.removeEventListener('keydown',handleEscape);
+   };
+ },[active,files,folders,user,cloudLoadError,lang]);
  async function ask(e){
    e.preventDefault();const q=question.trim();if(!q || aiLoading)return;
    const id=Date.now();
@@ -398,6 +463,45 @@ async function signOut(){if(supabase)await supabase.auth.signOut();setUser(null)
    <button className="run" onClick={()=>runtimeRef.current?.[activeTerminal]?.run()}><Play size={14}/>{t('تشغيل','Run')}</button>
    <button className="mobile-menu-trigger" onClick={()=>setShowMobileMenu(v=>!v)} aria-label={t('القائمة','Menu')}><span></span><span></span><span></span></button>
   </header>
+  {showQuickOpen&&<div className="shortcut-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setShowQuickOpen(false);}}>
+   <section className="shortcut-dialog">
+    <div className="shortcut-dialog-heading"><b>فتح ملف سريع · Quick Open</b><kbd>ESC</kbd></div>
+    <input autoFocus value={quickOpenQuery} onChange={e=>setQuickOpenQuery(e.target.value)} placeholder="ابحث باسم الملف أو مساره..." />
+    <div className="shortcut-results">
+     {files.filter(file=>file.name.toLowerCase().includes(quickOpenQuery.trim().toLowerCase())).slice(0,80).map(file=><button key={file.id} onClick={()=>{setActiveId(file.id);setShowQuickOpen(false);setShowFiles(false);}}><FileCode2 size={15}/><span>{file.name}</span><small>{languageFor(file.name)}</small></button>)}
+     {!files.some(file=>file.name.toLowerCase().includes(quickOpenQuery.trim().toLowerCase()))&&<p>ما لقيت ملف بهذا الاسم.</p>}
+    </div>
+    <small className="shortcut-hint">اضغط على الملف لفتحه · Ctrl + P</small>
+   </section>
+  </div>}
+  {showGlobalSearch&&<div className="shortcut-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setShowGlobalSearch(false);}}>
+   <section className="shortcut-dialog">
+    <div className="shortcut-dialog-heading"><b>بحث في جميع الملفات · Global Search</b><kbd>ESC</kbd></div>
+    <input autoFocus value={globalSearchQuery} onChange={e=>setGlobalSearchQuery(e.target.value)} placeholder="اكتب كلمة أو نصاً للبحث في المشروع..." />
+    <div className="shortcut-results">
+     {globalSearchQuery.trim()?files.flatMap(file=>file.content.split('\\n').map((line,index)=>({file,line,index})).filter(item=>item.line.toLowerCase().includes(globalSearchQuery.trim().toLowerCase())).map(item=>({...item,key:file.id+'-'+item.index}))).slice(0,100).map(item=><button key={item.key} onClick={()=>{setActiveId(item.file.id);setShowGlobalSearch(false);setShowFiles(false);}}><Search size={14}/><span><b>{item.file.name}:{item.index+1}</b><small>{item.line.trim().slice(0,150)||'سطر فارغ'}</small></span></button>):<p>اكتب كلمة لعرض نتائج البحث في كل ملفات المشروع.</p>}
+    </div>
+    <small className="shortcut-hint">Ctrl + Shift + F للبحث في المشروع</small>
+   </section>
+  </div>}
+  {showCommandPalette&&<div className="shortcut-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setShowCommandPalette(false);}}>
+   <section className="shortcut-dialog">
+    <div className="shortcut-dialog-heading"><b>لوحة الأوامر · Command Palette</b><kbd>ESC</kbd></div>
+    <input autoFocus value={commandQuery} onChange={e=>setCommandQuery(e.target.value)} placeholder="ابحث عن أمر..." />
+    <div className="shortcut-results">
+     {[
+      {label:'إنشاء ملف جديد · New File',run:()=>{setNewName('');setShowNew(true);}},
+      {label:'إنشاء مجلد جديد · New Folder',run:()=>{setNewName('');setShowFolderModal(true);}},
+      {label:'حفظ مساحة العمل · Save',run:saveWorkspaceNow},
+      {label:'تشغيل المشروع · Run Project',run:()=>runtimeRef.current?.[activeTerminal]?.run()},
+      {label:'تنزيل الملف الحالي · Download File',run:download},
+      {label:'فتح Terminal جديد · New Terminal',run:addTerminal},
+      {label:'فتح الإعدادات · Settings',run:()=>setPage('settings')}
+     ].filter(item=>item.label.toLowerCase().includes(commandQuery.trim().toLowerCase())).map(item=><button key={item.label} onClick={()=>{setShowCommandPalette(false);item.run();}}><Zap size={14}/><span>{item.label}</span></button>)}
+    </div>
+    <small className="shortcut-hint">Ctrl + Shift + P لفتح لوحة الأوامر</small>
+   </section>
+  </div>}
   {showMobileMenu&&<div className="mobile-menu-backdrop" onClick={()=>setShowMobileMenu(false)}><nav className="mobile-menu" onClick={e=>e.stopPropagation()}>
    <div className="mobile-menu-heading"><b>{t('القائمة الرئيسية','MAIN MENU')}</b><button onClick={()=>setShowMobileMenu(false)}><X size={17}/></button></div>
    <button onClick={()=>{setNewName('');setShowNew(true);setShowMobileMenu(false)}}><FilePlus2 size={18}/><span>{t('إنشاء ملف','New file')}</span></button>
@@ -441,7 +545,7 @@ async function signOut(){if(supabase)await supabase.auth.signOut();setUser(null)
       {!files.length&&!folders.length&&<p className="mobile-empty">{t('لا توجد ملفات بعد','No files yet')}</p>}
     </div></>}
     <div className="crumb">{active ? active.name.split('/').join('　›　') : t('ابدأ بإنشاء ملف جديد','Create a file to get started')}<span>{active?languageFor(active.name):'NEXORA'}</span></div>
-    {active ? <div className="editor monaco-editor-wrap"><Editor height="100%" language={monacoLanguage(active.name)} theme={theme==='light'?'light':'vs-dark'} value={active.content} onChange={value=>updateCode(value ?? '')} options={{fontSize, minimap:{enabled:true}, wordWrap:wordWrap?'on':'off', automaticLayout:true, tabSize:2, scrollBeyondLastLine:false, padding:{top:12}, fontFamily:"'IBM Plex Mono', monospace", smoothScrolling:true, cursorBlinking:'smooth', renderLineHighlight:'all'}} /></div> :
+    {active ? <div className="editor monaco-editor-wrap"><Editor height="100%" language={monacoLanguage(active.name)} theme={theme==='light'?'light':'vs-dark'} value={active.content} onChange={value=>updateCode(value ?? '')} onMount={editor=>{editorRef.current=editor;}} options={{fontSize, minimap:{enabled:true}, wordWrap:wordWrap?'on':'off', automaticLayout:true, tabSize:2, scrollBeyondLastLine:false, padding:{top:12}, fontFamily:"'IBM Plex Mono', monospace", smoothScrolling:true, cursorBlinking:'smooth', renderLineHighlight:'all'}} /></div> :
       <div className="blank-state"><div className="blank-icon"><Braces size={30}/></div><h2>{t('مساحة عملك جاهزة','Your workspace is ready')}</h2><p>{t('ابدأ بإنشاء ملف JavaScript أو JSON أو أي ملف تحتاجه.','Create a JavaScript, JSON, or any file you need to begin.')}</p><button className="run" onClick={()=>setShowNew(true)}><Plus size={15}/>{t('إنشاء أول ملف','Create your first file')}</button></div>}
     <section className="terminal-dock">
       <div className="terminal-tabs"><b><Terminal size={14}/> TERMINAL</b>{terminals.map(item=><button key={item.id} className={'terminal-tab '+(activeTerminal===item.id?'active':'')} onClick={()=>setActiveTerminal(item.id)}>{item.name}<span onClick={e=>{e.stopPropagation();removeTerminal(item.id)}}>×</span></button>)}<button className="terminal-add" onClick={addTerminal}><Plus size={14}/>{t('إنشاء Terminal جديد','New terminal')}</button></div>
