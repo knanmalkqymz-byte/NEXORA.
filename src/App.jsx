@@ -333,18 +333,23 @@ async function signOut(){if(supabase)await supabase.auth.signOut();setUser(null)
  }
  function syncRuntimeWorkspace(runtimeFiles,runtimeFolders){
     setFiles(current=>{
-      const currentByName=new Map(current.map(file=>[file.name,file]));
-      const next=runtimeFiles.map(file=>{
-        const existing=currentByName.get(file.name);
-        return {id:existing?.id ?? file.id,name:file.name,content:file.content};
+      const runtimeByName=new Map(runtimeFiles.map(file=>[file.name,file]));
+      const merged=current.map(existing=>{
+        const runtimeFile=runtimeByName.get(existing.name);
+        if(!runtimeFile || runtimeFile.content===existing.content)return existing;
+        return {...existing,content:runtimeFile.content};
       });
-      const unchanged=current.length===next.length&&current.every((file,index)=>
-        file.id===next[index].id&&file.name===next[index].name&&file.content===next[index].content
+      const existingNames=new Set(current.map(file=>file.name));
+      for(const runtimeFile of runtimeFiles){
+        if(!existingNames.has(runtimeFile.name))merged.push(runtimeFile);
+      }
+      const unchanged=current.length===merged.length&&current.every((file,index)=>
+        file.id===merged[index].id&&file.name===merged[index].name&&file.content===merged[index].content
       );
-      return unchanged?current:next;
+      return unchanged?current:merged;
     });
     setFolders(current=>{
-      const next=[...new Set(runtimeFolders)].sort();
+      const next=[...new Set([...current,...runtimeFolders])].sort();
       const previous=[...current].sort();
       return previous.length===next.length&&previous.every((folder,index)=>folder===next[index])?current:next;
     });
