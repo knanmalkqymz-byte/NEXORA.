@@ -249,7 +249,6 @@ export default function App(){
    <aside className="assistant">
     <div className="aihead"><span className="ai-logo"><Terminal size={17}/></span><div><b>NEXORA RUNTIME</b><small>{t('إدارة تشغيل المشاريع','Project runtime')}</small></div><label>NODE.JS</label></div>
     <div className="welcome"><span className="orb"><Zap size={25}/></span><h3>{t('مساحة تشغيل البوت','Bot runtime')}</h3><p>{t('اكتب ملفات مشروع Node.js ثم اضغط تشغيل. تعمل الجلسة داخل علامة التبويب وتتوقف عند إغلاقها.','Edit your Node.js project and press Run. The session runs in this browser tab and ends when it closes.')}</p></div>
-    <BrowserRuntime ref={runtimeRef} files={files}/>
     <small className="warning">{t('التشغيل يتم داخل علامة تبويب المتصفح، وقد لا تدعم بيئة المتصفح جميع اتصالات Discord أو مكتبات Node.js.','Execution runs inside this browser tab; Discord networking and some Node.js packages may not be supported.')}</small>
    </aside>
   </div>
