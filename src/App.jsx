@@ -52,6 +52,8 @@ export default function App(){
  const [authPassword,setAuthPassword]=useState('');
  const [authError,setAuthError]=useState('');
  const [authBusy,setAuthBusy]=useState(false);
+ const [authOtpPending,setAuthOtpPending]=useState(false);
+ const [authOtp,setAuthOtp]=useState('');
  const [showFiles,setShowFiles]=useState(false);
  const [showMobileMenu,setShowMobileMenu]=useState(false);
  const ar=lang==='ar',t=(a,b)=>ar?a:b;
@@ -119,23 +121,59 @@ export default function App(){
   if(!supabase){setAuthError('إعدادات Supabase غير مكتملة. راجع متغيرات Cloudflare ثم أعد النشر.');return;}
   setAuthBusy(true);setAuthError('');
   try {
-   const result=authMode==='signup'
-    ? await supabase.auth.signUp({
-        email: authEmail.trim().toLowerCase(),
-        password: authPassword,
-        options: { emailRedirectTo: window.location.origin }
-      })
-    : await supabase.auth.signInWithPassword({
-        email: authEmail.trim().toLowerCase(),
-        password: authPassword
-      });
-   if(result.error){
-    const m=result.error.message||'';
-    setAuthError(/invalid email/i.test(m)?'البريد الإلكتروني غير مقبول من خدمة المصادقة. تأكد من كتابته بشكل صحيح. إذا استمرت المشكلة نحتاج فحص إعدادات Email في Supabase.':/user already registered/i.test(m)?'هذا البريد مسجل مسبقاً؛ اختر تسجيل الدخول.':/email not confirmed/i.test(m)?'فعّل حسابك من رسالة التأكيد في بريدك الإلكتروني.':/invalid login credentials/i.test(m)?'البريد أو كلمة المرور غير صحيحة.':/email provider is disabled/i.test(m)?'تسجيل البريد الإلكتروني معطّل في Supabase. فعّل Email من إعدادات المصادقة.':/rate limit/i.test(m)?'طلبات كثيرة. انتظر قليلاً ثم حاول مرة أخرى.':/password should be at least/i.test(m)?'كلمة المرور قصيرة؛ استخدم 6 أحرف أو أكثر.':m);
-   } else if(authMode==='signup'&&!result.data.session){
-    setAuthError('تم إرسال طلب إنشاء الحساب. افتح رسالة التأكيد في بريدك الإلكتروني.');
+   if(authMode==='signup'){
+    const result=await supabase.auth.signUp({
+      email: authEmail.trim().toLowerCase(),
+      password: authPassword
+    });
+    if(result.error) throw result.error;
+    if(result.data?.session){
+      await supabase.auth.signOut();
+      throw new Error('تأكيد البريد غير مفعّل في Supabase. فعّل Confirm email أولاً ثم حاول مجدداً.');
+    }
+    setAuthOtpPending(true);
+    setAuthOtp('');
+    setAuthError('أرسلنا رمز التحقق إلى بريدك الإلكتروني. أدخله لإكمال إنشاء الحساب.');
+   } else {
+    const result=await supabase.auth.signInWithPassword({
+      email: authEmail.trim().toLowerCase(),
+      password: authPassword
+    });
+    if(result.error) throw result.error;
    }
-  } catch(err){setAuthError(err?.message||'تعذر الاتصال بخدمة تسجيل الدخول.');}
+  } catch(err){
+    const m=err?.message||'';
+    setAuthError(/invalid email/i.test(m)?'البريد الإلكتروني غير مقبول. تأكد من كتابته بشكل صحيح.':/user already registered/i.test(m)?'هذا البريد مسجل مسبقاً؛ اختر تسجيل الدخول.':/email not confirmed/i.test(m)?'يجب تأكيد بريدك الإلكتروني أولاً. ارجع إلى إنشاء الحساب أو اطلب رمز تحقق جديداً.':/invalid login credentials/i.test(m)?'البريد أو كلمة المرور غير صحيحة.':/email provider is disabled/i.test(m)?'تسجيل البريد الإلكتروني معطّل في Supabase.':/rate limit/i.test(m)?'طلبات كثيرة. انتظر قليلاً ثم حاول مرة أخرى.':/password should be at least/i.test(m)?'كلمة المرور قصيرة؛ استخدم 6 أحرف أو أكثر.':m);
+  } finally {setAuthBusy(false);}
+ }
+ async function verifySignupOtp(e){
+  e.preventDefault();
+  if(!supabase)return;
+  const token=authOtp.trim();
+  if(!/^\\d{6}$/.test(token)){setAuthError('أدخل رمز التحقق المكوّن من 6 أرقام.');return;}
+  setAuthBusy(true);setAuthError('');
+  try{
+    const {error}=await supabase.auth.verifyOtp({
+      email:authEmail.trim().toLowerCase(),
+      token,
+      type:'signup'
+    });
+    if(error)throw error;
+    setAuthOtpPending(false);
+    setAuthOtp('');
+    setAuthError('');
+  }catch(err){
+    setAuthError(/expired|invalid/i.test(err?.message||'')?'رمز التحقق غير صحيح أو انتهت صلاحيته. اطلب رمزاً جديداً.':err?.message||'تعذر التحقق من الرمز.');
+  }finally{setAuthBusy(false);}
+ }
+ async function resendSignupOtp(){
+  if(!supabase)return;
+  setAuthBusy(true);setAuthError('');
+  try{
+    const {error}=await supabase.auth.resend({type:'signup',email:authEmail.trim().toLowerCase()});
+    if(error)throw error;
+    setAuthError('تم إرسال رمز تحقق جديد إلى بريدك.');
+  }catch(err){setAuthError(err?.message||'تعذر إعادة إرسال الرمز.');}
   finally{setAuthBusy(false);}
  }
  async function signOut(){if(supabase)await supabase.auth.signOut();setUser(null);setCloudReady(true);}
@@ -278,11 +316,20 @@ export default function App(){
     <h2>{authMode==='signup'?'إنشاء حساب جديد':'مرحباً بعودتك'}</h2>
     <p>سجّل دخولك لحفظ مشاريعك وملفاتك سحابياً</p>
     {!authReady?<p>جارٍ التحقق...</p>:<>
-     <input type="email" required value={authEmail} onChange={e=>setAuthEmail(e.target.value)} placeholder="البريد الإلكتروني"/>
-     <input type="password" required minLength={6} value={authPassword} onChange={e=>setAuthPassword(e.target.value)} placeholder="كلمة المرور"/>
-     <button className="run" disabled={authBusy} type="submit">{authBusy?'...':authMode==='signup'?'إنشاء الحساب':'تسجيل الدخول'}</button>
-     <p className="nexora-auth-error">تسجيل Google وGitHub وApple غير مفعّل حالياً. استخدم البريد الإلكتروني مؤقتاً.</p>
-     <button type="button" className="nexora-auth-switch" onClick={()=>{setAuthMode(authMode==='signup'?'signin':'signup');setAuthError('')}}>{authMode==='signup'?'لديك حساب؟ تسجيل الدخول':'ليس لديك حساب؟ إنشاء حساب'}</button>
+     {authOtpPending ? <>
+      <p>أدخل رمز التحقق المكوّن من 6 أرقام المرسل إلى:</p>
+      <b>{authEmail.trim().toLowerCase()}</b>
+      <input inputMode="numeric" autoComplete="one-time-code" maxLength={6} required value={authOtp} onChange={e=>setAuthOtp(e.target.value.replace(/\\D/g,'').slice(0,6))} placeholder="000000"/>
+      <button className="run" disabled={authBusy||authOtp.length!==6} type="button" onClick={verifySignupOtp}>{authBusy?'جارٍ التحقق...':'تأكيد الرمز والدخول'}</button>
+      <button type="button" className="nexora-auth-switch" disabled={authBusy} onClick={resendSignupOtp}>إعادة إرسال الرمز</button>
+      <button type="button" className="nexora-auth-switch" onClick={()=>{setAuthOtpPending(false);setAuthOtp('');setAuthError('')}}>رجوع</button>
+     </> : <>
+      <input type="email" required value={authEmail} onChange={e=>setAuthEmail(e.target.value)} placeholder="البريد الإلكتروني"/>
+      <input type="password" required minLength={6} value={authPassword} onChange={e=>setAuthPassword(e.target.value)} placeholder="كلمة المرور"/>
+      <button className="run" disabled={authBusy} type="submit">{authBusy?'...':authMode==='signup'?'إنشاء الحساب':'تسجيل الدخول'}</button>
+      <p className="nexora-auth-error">سيُطلب تأكيد البريد الإلكتروني عند إنشاء حساب جديد.</p>
+      <button type="button" className="nexora-auth-switch" onClick={()=>{setAuthMode(authMode==='signup'?'signin':'signup');setAuthError('')}}>{authMode==='signup'?'لديك حساب؟ تسجيل الدخول':'ليس لديك حساب؟ إنشاء حساب'}</button>
+     </>}
      {authError&&<p className="nexora-auth-error">{authError}</p>}
      {!supabase&&<p className="nexora-auth-error">إعدادات Supabase غير موجودة في متغيرات البناء (Build environment) في Cloudflare. أضف VITE_SUPABASE_URL و VITE_SUPABASE_ANON_KEY ثم أعد النشر.</p>}
     </>}
