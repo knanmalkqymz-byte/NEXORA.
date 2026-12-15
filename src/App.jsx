@@ -8,8 +8,9 @@ const starterFiles = [{id:'welcome-readme',name:'README.md',content:'# NEXORA St
 const STORAGE_KEY = 'nexora.workspace.v1';
 const SERVER_STORAGE_KEY = 'nexora.server.url.v1';
 function readServerUrl(){ try { return localStorage.getItem(SERVER_STORAGE_KEY) || 'http://localhost:3000'; } catch { return 'http://localhost:3000'; } }
-function readWorkspace(){
-  try { const value = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null'); return value && typeof value === 'object' ? value : {}; }
+function workspaceStorageKey(userId){return userId ? STORAGE_KEY+':user:'+userId : STORAGE_KEY;}
+function readWorkspace(key=STORAGE_KEY){
+  try { const value = JSON.parse(localStorage.getItem(key) || 'null'); return value && typeof value === 'object' ? value : {}; }
   catch { return {}; }
 }
 const savedWorkspace = readWorkspace();
@@ -57,6 +58,12 @@ export default function App(){
  const [authBusy,setAuthBusy]=useState(false);
  const [authOtpPending,setAuthOtpPending]=useState(false);
  const [authOtp,setAuthOtp]=useState('');
+ const [resetMode,setResetMode]=useState(false);
+ const [resetEmailSent,setResetEmailSent]=useState(false);
+ const [passwordRecovery,setPasswordRecovery]=useState(false);
+ const [newPassword,setNewPassword]=useState('');
+ const [confirmNewPassword,setConfirmNewPassword]=useState('');
+ const [resetBusy,setResetBusy]=useState(false);
  const [showFiles,setShowFiles]=useState(false);
  const [showMobileMenu,setShowMobileMenu]=useState(false);
  const ar=lang==='ar',t=(a,b)=>ar?a:b;
@@ -74,30 +81,35 @@ export default function App(){
        const {data:row,error}=await supabase.from('nexora_workspaces').select('workspace').eq('user_id',current.id).maybeSingle();
        if(error)throw error;
        if(!alive)return;
+       const accountCache=readWorkspace(workspaceStorageKey(current.id));
+       const legacyCache=readWorkspace();
        if(row?.workspace){
          const w=row.workspace;
-         const localWorkspace=readWorkspace();
-         if(Array.isArray(w.files)){
-           const localFiles=Array.isArray(localWorkspace.files)?localWorkspace.files:files;
-           // An empty cloud response must not erase this device's local recovery copy or starter workspace.
-           if(w.files.length>0 || localFiles.length===0){
-             setFiles(w.files);
-           }else{
-             setFiles(localFiles);
-             console.warn('Cloud workspace is empty; preserving local project files.');
-           }
-         }
-         if(Array.isArray(w.folders)){
-           const localFolders=Array.isArray(localWorkspace.folders)?localWorkspace.folders:folders;
-           if(w.folders.length>0 || localFolders.length===0)setFolders(w.folders);
-           else setFolders(localFolders);
-         }
-         if(w.activeId!==undefined)setActiveId(w.activeId);
+         const cachedFiles=Array.isArray(accountCache.files)?accountCache.files:[];
+         const cloudFiles=Array.isArray(w.files)?w.files:[];
+         const chosenFiles=cloudFiles.length?cloudFiles:cachedFiles.length?cachedFiles:cloudFiles;
+         const cachedFolders=Array.isArray(accountCache.folders)?accountCache.folders:[];
+         const cloudFolders=Array.isArray(w.folders)?w.folders:[];
+         const chosenFolders=cloudFolders.length?cloudFolders:cachedFolders.length?cachedFolders:cloudFolders;
+         setFiles(chosenFiles);
+         setFolders(chosenFolders);
+         const wantedActive=w.activeId;
+         setActiveId(chosenFiles.some(file=>file.id===wantedActive)?wantedActive:(chosenFiles[0]?.id??null));
          if(Array.isArray(w.messages))setMessages(w.messages);
          if(w.lang)setLang(w.lang);
          if(w.theme)setTheme(w.theme);
          if(w.fontSize)setFontSize(w.fontSize);
          if(typeof w.wordWrap==='boolean')setWordWrap(w.wordWrap);
+       }else{
+         const seed=accountCache.files?accountCache:legacyCache;
+         setFiles(Array.isArray(seed.files)?seed.files:starterFiles);
+         setFolders(Array.isArray(seed.folders)?seed.folders:[]);
+         setActiveId(seed.activeId ?? seed.files?.[0]?.id ?? (seed.files===undefined?'welcome-readme':null));
+         if(Array.isArray(seed.messages))setMessages(seed.messages);
+         if(seed.lang)setLang(seed.lang);
+         if(seed.theme)setTheme(seed.theme);
+         if(seed.fontSize)setFontSize(seed.fontSize);
+         if(typeof seed.wordWrap==='boolean')setWordWrap(seed.wordWrap);
        }
      }catch(err){console.error('Workspace load failed:',err);if(alive){setCloudLoadError(true);setSaveState('error');}}
      finally{if(alive)setCloudReady(true);}
@@ -105,7 +117,15 @@ export default function App(){
    const {data:{subscription}}=supabase.auth.onAuthStateChange((event,session)=>{
      const current=session?.user||null;
      setUser(current);
+     if(event==='PASSWORD_RECOVERY'){
+       setPasswordRecovery(true);
+       setResetMode(false);
+       setResetEmailSent(false);
+       setNewPassword('');
+       setConfirmNewPassword('');
+     }
      if(current){
+       setCloudReady(false);
        queueMicrotask(()=>{if(alive)loadWorkspace(current);});
      }else{
        loadedUserId=null;
@@ -135,9 +155,10 @@ export default function App(){
  workspaceSnapshotRef.current=workspaceSnapshot;
  useEffect(()=>{
    const persistLocal=()=>{
+     if(user&&!cloudReady)return;
      try{
        if(workspaceSnapshotRef.current){
-         localStorage.setItem(STORAGE_KEY,JSON.stringify(workspaceSnapshotRef.current));
+         localStorage.setItem(workspaceStorageKey(user?.id),JSON.stringify(workspaceSnapshotRef.current));
        }
      }catch{}
    };
@@ -151,9 +172,9 @@ export default function App(){
  },[]);
  useEffect(()=>{
    const workspace=workspaceSnapshotRef.current;
-   try{localStorage.setItem(STORAGE_KEY,JSON.stringify(workspace));}catch{setSaveState('error');return;}
+   if(user&&!cloudReady)return;
+   try{localStorage.setItem(workspaceStorageKey(user?.id),JSON.stringify(workspace));}catch{setSaveState('error');return;}
    if(user&&supabase){
-     if(!cloudReady)return;
      if(cloudLoadError){setSaveState('error');return;}
      setSaveState('syncing');
      const savingUserId=user.id;
@@ -167,7 +188,10 @@ export default function App(){
          },{onConflict:'user_id'});
        });
        const {error}=await cloudSaveQueueRef.current;
-       if(user?.id===savingUserId)setSaveState(error?'error':'saved');
+       if(user?.id===savingUserId){
+         if(!error){try{localStorage.setItem(workspaceStorageKey(savingUserId),JSON.stringify(workspace));}catch{}}
+         setSaveState(error?'error':'saved');
+       }
      },450);
      return ()=>window.clearTimeout(timer);
    }
@@ -200,7 +224,7 @@ export default function App(){
    }
   } catch(err){
     const m=err?.message||'';
-    setAuthError(/invalid email/i.test(m)?'البريد الإلكتروني غير مقبول. تأكد من كتابته بشكل صحيح.':/user already registered/i.test(m)?'هذا البريد مسجل مسبقاً؛ اختر تسجيل الدخول.':/email not confirmed/i.test(m)?'يجب تأكيد بريدك الإلكتروني أولاً. ارجع إلى إنشاء الحساب أو اطلب رمز تحقق جديداً.':/invalid login credentials/i.test(m)?'البريد أو كلمة المرور غير صحيحة.':/email provider is disabled/i.test(m)?'تسجيل البريد الإلكتروني معطّل في Supabase.':/rate limit/i.test(m)?'طلبات كثيرة. انتظر قليلاً ثم حاول مرة أخرى.':/password should be at least/i.test(m)?'كلمة المرور قصيرة؛ استخدم 6 أحرف أو أكثر.':m);
+    setAuthError(/invalid email/i.test(m)?'البريد الإلكتروني غير مقبول. تأكد من كتابته بشكل صحيح.':/user already registered/i.test(m)?'هذا البريد مسجل مسبقاً؛ اختر تسجيل الدخول.':/email not confirmed/i.test(m)?'يجب تأكيد بريدك الإلكتروني أولاً. ارجع إلى إنشاء الحساب أو اطلب رمز تحقق جديداً.':/invalid login credentials|user not found/i.test(m)?'البريد أو كلمة المرور غير صحيحة. إن لم يكن لديك حساب، اختر «إنشاء حساب»، أو استخدم «إعادة كلمة المرور».':/email provider is disabled/i.test(m)?'تسجيل البريد الإلكتروني معطّل في Supabase.':/rate limit/i.test(m)?'طلبات كثيرة. انتظر قليلاً ثم حاول مرة أخرى.':/password should be at least/i.test(m)?'كلمة المرور قصيرة؛ استخدم 6 أحرف أو أكثر.':m);
   } finally {setAuthBusy(false);}
  }
  async function verifySignupOtp(e){
@@ -233,7 +257,34 @@ export default function App(){
   }catch(err){setAuthError(err?.message||'تعذر إعادة إرسال الرمز.');}
   finally{setAuthBusy(false);}
  }
- async function signOut(){if(supabase)await supabase.auth.signOut();setUser(null);setCloudReady(true);}
+ async function requestPasswordReset(){
+ if(!supabase){setAuthError('إعدادات Supabase غير مكتملة.');return;}
+ const email=authEmail.trim().toLowerCase();
+ if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){setAuthError('أدخل بريدك الإلكتروني أولاً.');return;}
+ setResetBusy(true);setAuthError('');setResetEmailSent(false);
+ try{
+  const {error}=await supabase.auth.resetPasswordForEmail(email,{redirectTo:window.location.origin+window.location.pathname});
+  if(error)throw error;
+  setResetEmailSent(true);
+  setAuthError('إذا كان هذا البريد مسجلاً، فستصلك رسالة لإعادة تعيين كلمة المرور. افحص الوارد والرسائل غير المرغوب فيها.');
+ }catch(err){setAuthError(/rate limit/i.test(err?.message||'')?'طلبات كثيرة. انتظر قليلاً ثم حاول مرة أخرى.':err?.message||'تعذر إرسال رسالة إعادة كلمة المرور.');}
+ finally{setResetBusy(false);}
+}
+async function completePasswordReset(e){
+ e.preventDefault();
+ if(!supabase)return;
+ if(newPassword.length<8){setAuthError('اجعل كلمة المرور الجديدة 8 أحرف على الأقل.');return;}
+ if(newPassword!==confirmNewPassword){setAuthError('كلمتا المرور غير متطابقتين.');return;}
+ setResetBusy(true);setAuthError('');
+ try{
+  const {error}=await supabase.auth.updateUser({password:newPassword});
+  if(error)throw error;
+  setPasswordRecovery(false);setNewPassword('');setConfirmNewPassword('');setAuthError('');
+  notify('تم تغيير كلمة المرور بنجاح.');
+ }catch(err){setAuthError(/password/i.test(err?.message||'')?'تعذر قبول كلمة المرور. استخدم كلمة مرور أقوى.':err?.message||'انتهت صلاحية رابط الاستعادة. اطلب رسالة جديدة.');}
+ finally{setResetBusy(false);}
+}
+async function signOut(){if(supabase)await supabase.auth.signOut();setUser(null);setCloudReady(true);}
  const active=files.find(f=>f.id===activeId)||null;
  const lineCount=active ? Math.max(1,active.content.split('\n').length) : 0;
  function notify(msg){setNotice(msg);window.setTimeout(()=>setNotice(''),2600)}
@@ -391,13 +442,31 @@ export default function App(){
   {showFolderModal&&<div className="modal-backdrop" onClick={()=>setShowFolderModal(false)}><form className="new-file-modal" onClick={e=>e.stopPropagation()} onSubmit={e=>{createFolder(e);setShowFolderModal(false)}}><button type="button" className="modal-close" onClick={()=>setShowFolderModal(false)}><X size={17}/></button><h3>{t('إنشاء مجلد جديد','Create new folder')}</h3><p>{t('اكتب اسم المجلد أو مساره مثل src/components','Enter a folder name or path, e.g. src/components')}</p><input autoFocus value={newName} onChange={e=>setNewName(e.target.value)} placeholder="src/components"/><button className="run" type="submit" disabled={!newName.trim()}><FolderOpen size={15}/>{t('إنشاء المجلد','Create folder')}</button></form></div>}
   {notice&&<div className="toast">{notice}</div>}
 
-  {(!authReady || !user) && <div className="nexora-auth-screen">
-   <form className="nexora-auth-card" onSubmit={authSubmit}>
+  {(!authReady || !user || (user&&!cloudReady) || passwordRecovery) && <div className="nexora-auth-screen">
+   {user&&!cloudReady&&!passwordRecovery ? <div className="nexora-auth-card">
     <div className="nexora-auth-logo">✦ NEXORA</div>
-    <h2>{authMode==='signup'?'إنشاء حساب جديد':'مرحباً بعودتك'}</h2>
-    <p>سجّل دخولك لحفظ مشاريعك وملفاتك سحابياً</p>
+    <h2>جارٍ تحميل مساحة عملك</h2>
+    <p>نسترجع ملفات حسابك من السحابة لتظهر نفسها على الكمبيوتر والجوال.</p>
+   </div> : passwordRecovery ? <form className="nexora-auth-card" onSubmit={completePasswordReset}>
+    <div className="nexora-auth-logo">✦ NEXORA</div>
+    <h2>تعيين كلمة مرور جديدة</h2>
+    <p>أدخل كلمة المرور الجديدة لحسابك.</p>
+    <input type="password" required minLength={8} autoComplete="new-password" value={newPassword} onChange={e=>setNewPassword(e.target.value)} placeholder="كلمة المرور الجديدة"/>
+    <input type="password" required minLength={8} autoComplete="new-password" value={confirmNewPassword} onChange={e=>setConfirmNewPassword(e.target.value)} placeholder="تأكيد كلمة المرور الجديدة"/>
+    <button className="run" disabled={resetBusy} type="submit">{resetBusy?'جارٍ الحفظ...':'حفظ كلمة المرور الجديدة'}</button>
+    {authError&&<p className="nexora-auth-error">{authError}</p>}
+   </form> : <form className="nexora-auth-card" onSubmit={resetMode?(e=>{e.preventDefault();requestPasswordReset();}):authSubmit}>
+    <div className="nexora-auth-logo">✦ NEXORA</div>
+    <h2>{resetMode?'إعادة تعيين كلمة المرور':authMode==='signup'?'إنشاء حساب جديد':'مرحباً بعودتك'}</h2>
+    <p>سجّل دخولك لحفظ مشاريعك وملفاتك سحابياً من أي جهاز أو متصفح.</p>
     {!authReady?<p>جارٍ التحقق...</p>:<>
-     {authOtpPending ? <>
+     {resetMode ? <>
+      <input type="email" required value={authEmail} onChange={e=>{setAuthEmail(e.target.value);setResetEmailSent(false);}} placeholder="البريد الإلكتروني" autoComplete="email"/>
+      <button className="run" disabled={resetBusy} type="submit">{resetBusy?'جارٍ الإرسال...':'إرسال رابط إعادة كلمة المرور'}</button>
+      {resetEmailSent&&<p className="nexora-auth-success">{authError}</p>}
+      {resetEmailSent&&<p className="nexora-auth-note">افتح الرابط من نفس المتصفح الذي تريد تعيين كلمة المرور فيه.</p>}
+      <button type="button" className="nexora-auth-switch" onClick={()=>{setResetMode(false);setResetEmailSent(false);setAuthError('')}}>رجوع لتسجيل الدخول</button>
+     </> : authOtpPending ? <>
       <p>أدخل رمز التحقق المكوّن من 6 أرقام المرسل إلى:</p>
       <b>{authEmail.trim().toLowerCase()}</b>
       <input inputMode="numeric" autoComplete="one-time-code" maxLength={6} required value={authOtp} onChange={e=>setAuthOtp(e.target.value.split('').filter(ch=>ch>='0'&&ch<='9').join('').slice(0,6))} placeholder="000000"/>
@@ -405,16 +474,17 @@ export default function App(){
       <button type="button" className="nexora-auth-switch" disabled={authBusy} onClick={resendSignupOtp}>إعادة إرسال الرمز</button>
       <button type="button" className="nexora-auth-switch" onClick={()=>{setAuthOtpPending(false);setAuthOtp('');setAuthError('')}}>رجوع</button>
      </> : <>
-      <input type="email" required value={authEmail} onChange={e=>setAuthEmail(e.target.value)} placeholder="البريد الإلكتروني"/>
-      <input type="password" required minLength={6} value={authPassword} onChange={e=>setAuthPassword(e.target.value)} placeholder="كلمة المرور"/>
+      <input type="email" required value={authEmail} onChange={e=>setAuthEmail(e.target.value)} placeholder="البريد الإلكتروني" autoComplete="email"/>
+      <input type="password" required minLength={6} value={authPassword} onChange={e=>setAuthPassword(e.target.value)} placeholder="كلمة المرور" autoComplete={authMode==='signup'?'new-password':'current-password'}/>
       <button className="run" disabled={authBusy} type="submit">{authBusy?'...':authMode==='signup'?'إنشاء الحساب':'تسجيل الدخول'}</button>
-      <p className="nexora-auth-error">سيُطلب تأكيد البريد الإلكتروني عند إنشاء حساب جديد.</p>
-      <button type="button" className="nexora-auth-switch" onClick={()=>{setAuthMode(authMode==='signup'?'signin':'signup');setAuthError('')}}>{authMode==='signup'?'لديك حساب؟ تسجيل الدخول':'ليس لديك حساب؟ إنشاء حساب'}</button>
+      {authMode==='signin'&&<button type="button" className="nexora-auth-switch" disabled={resetBusy||authBusy} onClick={()=>{setResetMode(true);setResetEmailSent(false);setAuthError('')}}>نسيت كلمة المرور؟ إعادة تعيين كلمة المرور</button>}
+      {authMode==='signup'&&<p className="nexora-auth-note">سيُطلب تأكيد البريد الإلكتروني عند إنشاء حساب جديد.</p>}
+      <button type="button" className="nexora-auth-switch" onClick={()=>{setAuthMode(authMode==='signup'?'signin':'signup');setResetMode(false);setAuthError('')}}>{authMode==='signup'?'لديك حساب؟ تسجيل الدخول':'ليس لديك حساب؟ إنشاء حساب'}</button>
      </>}
-     {authError&&<p className="nexora-auth-error">{authError}</p>}
+     {authError&&!resetEmailSent&&<p className="nexora-auth-error">{authError}</p>}
      {!supabase&&<p className="nexora-auth-error">إعدادات Supabase غير موجودة في متغيرات البناء (Build environment) في Cloudflare. أضف VITE_SUPABASE_URL و VITE_SUPABASE_ANON_KEY ثم أعد النشر.</p>}
     </>}
-   </form>
+   </form>}
   </div>}
  </div>
 }
