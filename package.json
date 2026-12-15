@@ -19,7 +19,7 @@
     "cors": "^2.8.5",
     "@supabase/supabase-js": "^2.89.0",
     "@monaco-editor/react": "^4.7.0",
-    "@webcontainer/api": "^1.6.1"
+    "@webcontainer/api": "^1.6.4"
   },
   "devDependencies": {}
 }
