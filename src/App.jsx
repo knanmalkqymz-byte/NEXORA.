@@ -56,6 +56,7 @@ export default function App(){
  const [authReady,setAuthReady]=useState(false);
  const [cloudReady,setCloudReady]=useState(false);
  const [cloudLoadError,setCloudLoadError]=useState(false);
+ const [cloudErrorDetail,setCloudErrorDetail]=useState('');
  const [serverUrl,setServerUrl]=useState(readServerUrl);
  const [serverStatus,setServerStatus]=useState('idle');
  const [serverInfo,setServerInfo]=useState('');
@@ -86,6 +87,7 @@ export default function App(){
      loadedUserId=current.id;
      setCloudReady(false);
      setCloudLoadError(false);
+     setCloudErrorDetail('');
      try{
        const {data:row,error}=await supabase.from('nexora_workspaces').select('workspace').eq('user_id',current.id).maybeSingle();
        if(error)throw error;
@@ -120,7 +122,7 @@ export default function App(){
          if(seed.fontSize)setFontSize(seed.fontSize);
          if(typeof seed.wordWrap==='boolean')setWordWrap(seed.wordWrap);
        }
-     }catch(err){console.error('Workspace load failed:',err);if(alive){setCloudLoadError(true);setSaveState('error');}}
+     }catch(err){console.error('Workspace load failed:',err);if(alive){setCloudLoadError(true);setCloudErrorDetail(err?.message||String(err));setSaveState('error');}}
      finally{if(alive)setCloudReady(true);}
    };
    const {data:{subscription}}=supabase.auth.onAuthStateChange((event,session)=>{
@@ -162,7 +164,7 @@ export default function App(){
  useEffect(()=>{try{localStorage.setItem(SERVER_STORAGE_KEY,serverUrl.trim());}catch{}},[serverUrl]);
  const workspaceSnapshot={files,folders,activeId,messages,lang,theme,fontSize,wordWrap,savedAt:Date.now()};
  workspaceSnapshotRef.current=workspaceSnapshot;
- persistenceContextRef.current={user,cloudReady,cloudLoadError};
+ persistenceContextRef.current={user,cloudReady,cloudLoadError,cloudErrorDetail};
  useEffect(()=>{
    const persistLocal=()=>{
      const context=persistenceContextRef.current;
@@ -211,10 +213,10 @@ export default function App(){
        });
        cloudSaveQueueRef.current=task;
        task.then(()=>{
-         if(revision===saveRevisionRef.current)setSaveState('saved');
+         if(revision===saveRevisionRef.current){setCloudErrorDetail('');setSaveState('saved');}
        }).catch(error=>{
          console.error('Cloud workspace autosave failed:',error);
-         if(revision===saveRevisionRef.current)setSaveState('error');
+         if(revision===saveRevisionRef.current){setCloudErrorDetail(error?.message||String(error));setSaveState('error');}
        });
      },450);
      return ()=>window.clearTimeout(timer);
@@ -405,7 +407,7 @@ async function signOut(){if(supabase)await supabase.auth.signOut();setUser(null)
      localStorage.setItem(workspaceStorageKey(context.user?.id),JSON.stringify(workspace));
      if(context.user&&supabase){
        if(!context.cloudReady||context.cloudLoadError){
-         throw new Error('Cloud save is not ready; a local copy was retained.');
+         throw new Error(context.cloudErrorDetail || (!context.cloudReady ? 'لا يزال تحميل مساحة العمل جارياً.' : 'تعذر تحميل مساحة العمل من Supabase.'));
        }
        setSaveState('syncing');
        const task=cloudSaveQueueRef.current.catch(()=>{}).then(async()=>{
@@ -419,6 +421,7 @@ async function signOut(){if(supabase)await supabase.auth.signOut();setUser(null)
        });
        cloudSaveQueueRef.current=task;
        await task;
+       setCloudErrorDetail('');
      }
      if(revision===saveRevisionRef.current){
        setSaveState('saved');
@@ -429,8 +432,10 @@ async function signOut(){if(supabase)await supabase.auth.signOut();setUser(null)
      console.error('Manual workspace save failed:',error);
      if(revision===saveRevisionRef.current){
        setSaveState('error');
-       setNotice(t('حُفظت نسخة محلية، لكن تعذر الحفظ السحابي','Saved locally, but cloud save failed'));
-       window.setTimeout(()=>setNotice(''),3200);
+       const reason=(error?.message||String(error)).slice(0,220);
+       setCloudErrorDetail(reason);
+       setNotice(t('تعذر الحفظ السحابي: '+reason,'Cloud save failed: '+reason));
+       window.setTimeout(()=>setNotice(''),6500);
      }
    }
  }
