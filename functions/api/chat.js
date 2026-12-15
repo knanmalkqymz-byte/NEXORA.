@@ -14,7 +14,8 @@ export async function onRequestPost({ request, env }) {
     return Response.json({ error: 'خدمة AI غير مربوطة بعد. أضف AI_API_KEY في Cloudflare Variables and secrets.' }, { status: 503 });
   }
 
-  const baseUrl = (env.AI_BASE_URL || 'https://api.openai.com/v1').replace(/\\/$/, '');
+  const rawBaseUrl = env.AI_BASE_URL || 'https://api.openai.com/v1';
+  const baseUrl = rawBaseUrl.endsWith('/') ? rawBaseUrl.slice(0, -1) : rawBaseUrl;
   const model = env.AI_MODEL || 'gpt-4.1-mini';
 
   try {
