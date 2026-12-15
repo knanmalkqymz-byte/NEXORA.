@@ -1,0 +1,120 @@
+const { app, BrowserWindow, ipcMain, shell } = require('electron');
+const { spawn } = require('node:child_process');
+const fs = require('node:fs/promises');
+const path = require('node:path');
+
+let win;
+let active = null;
+const APP_URL = 'https://nexora-102.pages.dev/';
+const projectRoot = () => path.join(app.getPath('userData'), 'projects', 'workspace');
+
+function send(channel, payload) {
+  if (win && !win.isDestroyed()) win.webContents.send(channel, payload);
+}
+function safePath(root, relative) {
+  const clean = String(relative || '').replace(/\\/g, '/');
+  if (!clean || clean.startsWith('/') || clean.split('/').some(p => !p || p === '.' || p === '..')) {
+    throw new Error('مسار ملف غير مسموح: ' + clean);
+  }
+  const target = path.resolve(root, clean);
+  if (!target.startsWith(root + path.sep)) throw new Error('مسار خارج مساحة المشروع.');
+  return target;
+}
+async function syncProject(files, folders) {
+  const root = projectRoot();
+  await fs.mkdir(root, { recursive: true });
+  for (const folder of folders || []) await fs.mkdir(safePath(root, folder + '/.nexora-placeholder'), { recursive: true }).catch(()=>{});
+  for (const file of files || []) {
+    if (!file?.name || typeof file.content !== 'string') continue;
+    if (file.content.length > 2 * 1024 * 1024) throw new Error('الملف أكبر من الحد المسموح.');
+    const target = safePath(root, file.name);
+    await fs.mkdir(path.dirname(target), { recursive: true });
+    await fs.writeFile(target, file.content, 'utf8');
+  }
+  return root;
+}
+function stopActive() {
+  if (!active) return false;
+  if (process.platform === 'win32') {
+    spawn('taskkill', ['/pid', String(active.pid), '/t', '/f'], { windowsHide: true });
+  } else active.kill('SIGTERM');
+  active = null;
+  send('nexora:exit', { code: null, stopped: true });
+  return true;
+}
+function launch(executable, args, cwd) {
+  if (active) stopActive();
+  const child = spawn(executable, args, { cwd, windowsHide: true, shell: false, env: { ...process.env, FORCE_COLOR: '0' } });
+  active = child;
+  child.stdout.on('data', b => send('nexora:output', b.toString()));
+  child.stderr.on('data', b => send('nexora:output', b.toString()));
+  child.on('error', e => send('nexora:output', '\\r\\n[خطأ] ' + e.message + '\\r\\n'));
+  child.on('close', code => {
+    if (active === child) active = null;
+    send('nexora:exit', { code });
+  });
+  return { pid: child.pid };
+}
+function parseCommand(line) {
+  const tokens = String(line || '').match(/(?:[^ "'']+|"[^"]*"|'[^']*')+/g) || [];
+  return tokens.map(x => x.replace(/^["']|["']$/g, ''));
+}
+ipcMain.handle('nexora:run-project', async (_event, payload) => {
+  const root = await syncProject(payload?.files, payload?.folders);
+  const entry = (payload?.files || []).find(f => f.name === 'index.js' && f.content.trim());
+  const pkgFile = (payload?.files || []).find(f => f.name === 'package.json');
+  let args = ['index.js'];
+  if (pkgFile) {
+    try {
+      const data = JSON.parse(pkgFile.content || '{}');
+      if (data.scripts?.start) args = ['run', 'start'];
+    } catch { throw new Error('ملف package.json غير صالح.'); }
+  } else if (!entry) throw new Error('أنشئ index.js أو أضف script باسم start في package.json.');
+  if (process.platform === 'win32' && args[0] === 'run') {
+    const npm = process.env.npm_execpath || 'npm.cmd';
+    return launch(npm, args, root);
+  }
+  if (args[0] === 'run') return launch('npm', args, root);
+  return launch(process.execPath, args, root);
+});
+ipcMain.handle('nexora:command', async (_event, payload) => {
+  const parts = parseCommand(payload?.command);
+  const bin = parts.shift();
+  if (!bin) return { empty: true };
+  const allowed = new Set(['node', 'npm', 'npx']);
+  if (!allowed.has(bin)) throw new Error('الأوامر المتاحة حالياً: node وnpm وnpx.');
+  if (parts.some(x => /[;&|<>\x60\\n\\r]/.test(x))) throw new Error('هذا الأمر يحتوي على رموز غير مسموحة.');
+  const root = await syncProject(payload?.files, payload?.folders);
+  if (bin === 'node') return launch(process.execPath, parts, root);
+  if (process.platform === 'win32') {
+    const npmPath = process.env.npm_execpath;
+    if (npmPath) return launch(process.execPath, [npmPath, ...parts], root);
+    throw new Error('لم يتم العثور على npm. أعد تثبيت Node.js LTS مع إضافة PATH.');
+  }
+  return launch(bin, parts, root);
+});
+ipcMain.handle('nexora:stop', () => ({ stopped: stopActive() }));
+
+function createWindow() {
+  win = new BrowserWindow({
+    width: 1440, height: 920, minWidth: 900, minHeight: 620,
+    backgroundColor: '#090b12',
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.cjs'),
+      contextIsolation: true, nodeIntegration: false, sandbox: true, webSecurity: true
+    }
+  });
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (url.startsWith('https://')) shell.openExternal(url);
+    return { action: 'deny' };
+  });
+  win.loadURL(APP_URL);
+  win.on('closed', () => { win = null; stopActive(); });
+}
+app.whenReady().then(() => {
+  app.setAppUserModelId('com.nexora.studio');
+  createWindow();
+  app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
+});
+app.on('before-quit', stopActive);
+app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
