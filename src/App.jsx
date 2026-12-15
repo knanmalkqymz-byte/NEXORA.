@@ -212,6 +212,10 @@ export default function App(){
       options: { emailRedirectTo: 'https://nexora-102.pages.dev/' }
     });
     if(result.error) throw result.error;
+    if(Array.isArray(result.data?.user?.identities) && result.data.user.identities.length===0){
+      setAuthMode('signin');
+      throw new Error('هذا الحساب موجود بالفعل. سجّل الدخول، وإذا لم يكن البريد مؤكداً فأعد إرسال رسالة التأكيد.');
+    }
     if(result.data?.session){
       await supabase.auth.signOut();
       throw new Error('تأكيد البريد غير مفعّل في Supabase. فعّل Confirm email أولاً ثم حاول مجدداً.');
@@ -475,11 +479,14 @@ async function signOut(){if(supabase)await supabase.auth.signOut();setUser(null)
       {resetEmailSent&&<p className="nexora-auth-note">افتح الرابط من نفس المتصفح الذي تريد تعيين كلمة المرور فيه.</p>}
       <button type="button" className="nexora-auth-switch" onClick={()=>{setResetMode(false);setResetEmailSent(false);setAuthError('')}}>رجوع لتسجيل الدخول</button>
      </> : authOtpPending ? <>
-      <p>أدخل رمز التحقق المكوّن من 6 أرقام المرسل إلى:</p>
+      <h3>باقي خطوة لتفعيل حسابك</h3>
+      <p>أرسلنا رسالة تأكيد إلى:</p>
       <b>{authEmail.trim().toLowerCase()}</b>
-      <input inputMode="numeric" autoComplete="one-time-code" maxLength={6} required value={authOtp} onChange={e=>setAuthOtp(e.target.value.split('').filter(ch=>ch>='0'&&ch<='9').join('').slice(0,6))} placeholder="000000"/>
-      <button className="run" disabled={authBusy||authOtp.length!==6} type="button" onClick={verifySignupOtp}>{authBusy?'جارٍ التحقق...':'تأكيد الرمز والدخول'}</button>
-      <button type="button" className="nexora-auth-switch" disabled={authBusy} onClick={resendSignupOtp}>إعادة إرسال الرمز</button>
+      <p className="nexora-auth-note">افتح الرسالة واضغط رابط «Confirm your email»؛ سيرجعك الرابط إلى NEXORA ويفتح حسابك بعد نجاح التأكيد. لا تحتاج إلى إلغاء التسجيل أو إنشاء الحساب من جديد.</p>
+      <p className="nexora-auth-note">إذا ظهرت لك رسالة تحتوي على رمز من 6 أرقام، أدخله هنا:</p>
+      <input inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={authOtp} onChange={e=>setAuthOtp(e.target.value.split('').filter(ch=>ch>='0'&&ch<='9').join('').slice(0,6))} placeholder="000000"/>
+      {authOtp.length===6&&<button className="run" disabled={authBusy} type="button" onClick={verifySignupOtp}>{authBusy?'جارٍ التحقق...':'تأكيد الرمز والدخول'}</button>}
+      <button type="button" className="nexora-auth-switch" disabled={authBusy} onClick={resendSignupOtp}>إعادة إرسال رسالة التأكيد</button>
       <button type="button" className="nexora-auth-switch" onClick={()=>{setAuthOtpPending(false);setAuthOtp('');setAuthError('')}}>رجوع</button>
      </> : <>
       <input type="email" required value={authEmail} onChange={e=>setAuthEmail(e.target.value)} placeholder="البريد الإلكتروني" autoComplete="email"/>
