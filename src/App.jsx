@@ -1,7 +1,13 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Bot, Braces, ChevronDown, Code2, FileCode2, FileJson, FilePlus2, Folder, FolderOpen, Languages, Play, Plus, Save, Send, Settings2, Sparkles, Terminal, X, Zap, Trash2 } from 'lucide-react';
 
 const starterFiles = [];
+const STORAGE_KEY = 'nexora.workspace.v1';
+function readWorkspace(){
+  try { const value = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null'); return value && typeof value === 'object' ? value : {}; }
+  catch { return {}; }
+}
+const savedWorkspace = readWorkspace();
 const languageFor = (name='') => {
   const ext = name.split('.').pop().toLowerCase();
   return ({js:'JavaScript',jsx:'React JSX',ts:'TypeScript',tsx:'React TSX',json:'JSON',md:'Markdown',html:'HTML',css:'CSS',py:'Python',txt:'Plain Text',yml:'YAML',yaml:'YAML',env:'Environment'}[ext] || 'Plain Text');
@@ -9,22 +15,27 @@ const languageFor = (name='') => {
 const iconFor = (name='') => name.endsWith('.json') ? FileJson : FileCode2;
 
 export default function App(){
- const [lang,setLang]=useState('ar');
+ const [lang,setLang]=useState(savedWorkspace.lang || 'ar');
  const [page,setPage]=useState('editor');
- const [theme,setTheme]=useState('dark');
- const [fontSize,setFontSize]=useState(13);
- const [wordWrap,setWordWrap]=useState(true);
- const [files,setFiles]=useState(starterFiles);
- const [activeId,setActiveId]=useState(null);
+ const [theme,setTheme]=useState(savedWorkspace.theme || 'dark');
+ const [fontSize,setFontSize]=useState(savedWorkspace.fontSize || 13);
+ const [wordWrap,setWordWrap]=useState(savedWorkspace.wordWrap ?? true);
+ const [files,setFiles]=useState(Array.isArray(savedWorkspace.files) ? savedWorkspace.files : starterFiles);
+ const [activeId,setActiveId]=useState(savedWorkspace.activeId ?? null);
  const [newName,setNewName]=useState('');
  const [showNew,setShowNew]=useState(false);
  const [term,setTerm]=useState(false);
  const [question,setQuestion]=useState('');
- const [messages,setMessages]=useState([]);
+ const [messages,setMessages]=useState(Array.isArray(savedWorkspace.messages) ? savedWorkspace.messages : []);
  const [aiLoading,setAiLoading]=useState(false);
  const [notice,setNotice]=useState('');
+ const [saveState,setSaveState]=useState('saved');
  const [showFiles,setShowFiles]=useState(false);
  const ar=lang==='ar',t=(a,b)=>ar?a:b;
+ useEffect(()=>{
+   try { localStorage.setItem(STORAGE_KEY, JSON.stringify({files,activeId,messages,lang,theme,fontSize,wordWrap})); setSaveState('saved'); }
+   catch { setSaveState('error'); }
+ },[files,activeId,messages,lang,theme,fontSize,wordWrap]);
  const active=files.find(f=>f.id===activeId)||null;
  const lineCount=active ? Math.max(1,active.content.split('\n').length) : 0;
  function notify(msg){setNotice(msg);window.setTimeout(()=>setNotice(''),2600)}
@@ -49,8 +60,9 @@ export default function App(){
    const id=Date.now();
    setMessages(v=>[...v,{id,q,a:t('جارٍ التفكير...','Thinking...')}]);setQuestion('');setAiLoading(true);
    try{
-     const apiBase=(import.meta.env.VITE_API_URL||'').replace(/\/$/,'');
-     const response=await fetch(apiBase+'/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:q,code:active?.content||'',filename:active?.name||''})});
+     const configuredBase=(import.meta.env.VITE_API_URL||'').trim().replace(/\/$/,'');
+     const apiBase=configuredBase.endsWith('/api') ? configuredBase : configuredBase ? configuredBase+'/api' : '/api';
+     const response=await fetch(apiBase+'/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:q,code:active?.content||'',filename:active?.name||''})});
      const data=await response.json();
      if(!response.ok)throw new Error(data.error||'تعذر الاتصال بالخادم');
      setMessages(v=>v.map(m=>m.id===id?{...m,a:data.answer}:m));
@@ -63,7 +75,7 @@ export default function App(){
    <div className="brand"><span className="logo"><Zap size={20}/></span><div><b>NEXORA</b><small>STUDIO</small></div></div>
    <div className="project"><Folder size={15}/>{t('مشروع جديد','New project')}<ChevronDown size={14}/></div>
    <div className="spacer"/>
-   <span className="online">● {t('مساحة عمل','Workspace')}</span>
+   <span className="online">● {t('حفظ تلقائي محلي','Auto-saved locally')}</span>
    <button className="ghost" onClick={()=>setPage(page==='settings'?'editor':'settings')}><Settings2 size={16}/><span className="header-label">{t('الإعدادات','Settings')}</span></button>
    <button className="ghost" onClick={()=>setLang(ar?'en':'ar')}><Languages size={16}/>{ar?'EN':'عربي'}</button>
    <button className="ghost" onClick={()=>setShowNew(true)}><FilePlus2 size={16}/><span className="header-label">{t('ملف جديد','New file')}</span></button>
@@ -76,7 +88,7 @@ export default function App(){
     <b className="workspace">⌄ {t('مساحة العمل','WORKSPACE')}</b>
     {files.length===0 ? <div className="empty-files">{t('لا توجد ملفات بعد','No files yet')}<button onClick={()=>setShowNew(true)}><Plus size={13}/>{t('إنشاء ملف','Create file')}</button></div> :
       files.map(f=>{const Icon=iconFor(f.name);return <div className="file-row" key={f.id}><button className={'file '+(activeId===f.id?'chosen':'')} onClick={()=>{setActiveId(f.id);setShowFiles(false)}}><Icon size={15}/>{f.name}</button><button className="delete-file" title={t('حذف','Delete')} onClick={()=>{setFiles(v=>v.filter(x=>x.id!==f.id));if(activeId===f.id)setActiveId(null)}}><Trash2 size={13}/></button></div>})}
-    <div className="safe">◇ {t('ملفات داخل جلسة المتصفح','Files in this browser session')}</div>
+    <div className="safe">◇ {t('حفظ تلقائي على هذا الجهاز','Auto-save on this device')}</div>
    </aside>
    <main className={page==='settings'?'settings-view':''}>
     <section className="settings-page">
@@ -100,11 +112,11 @@ export default function App(){
     {active ? <div className="editor"><div className="numbers">{Array.from({length:lineCount},(_,i)=><div key={i}>{i+1}</div>)}</div><textarea style={{fontSize:fontSize+'px',whiteSpace:wordWrap?'pre-wrap':'pre'}} spellCheck="false" value={active.content} onChange={e=>updateCode(e.target.value)} aria-label="Code editor" autoCapitalize="off" autoCorrect="off" /></div> :
       <div className="blank-state"><div className="blank-icon"><Braces size={30}/></div><h2>{t('مساحة عملك جاهزة','Your workspace is ready')}</h2><p>{t('ابدأ بإنشاء ملف JavaScript أو JSON أو أي ملف تحتاجه.','Create a JavaScript, JSON, or any file you need to begin.')}</p><button className="run" onClick={()=>setShowNew(true)}><Plus size={15}/>{t('إنشاء أول ملف','Create your first file')}</button></div>}
     {term&&<section className="terminal"><div className="terminal-title">{t('الطرفية','TERMINAL')}<button className="small" onClick={()=>setTerm(false)}><X size={14}/></button></div><p><b>nexora</b> ~/project $ {t('جاهز للعمل','Ready')}</p><small>{t('الطرفية تفاعلية لاحقاً بعد تجهيز الخادم.','Terminal commands will be enabled after the server is configured.')}</small></section>}
-    <footer>{active?languageFor(active.name):'NEXORA'}<span>UTF-8</span><span> {files.length} {t('ملفات','files')} </span></footer>
+    <footer>{active?languageFor(active.name):'NEXORA'}<span>UTF-8</span><span>{saveState==='saved'?t('تم الحفظ','Saved'):t('تعذر الحفظ','Save error')}</span><span> {files.length} {t('ملفات','files')} </span></footer>
    </main>
    <aside className="assistant">
     <div className="aihead"><span className="ai-logo"><Sparkles size={17}/></span><div><b>NEXORA AI</b><small>{t('مساعد البرمجة','Coding assistant')}</small></div><label>BETA</label></div>
-    <div className="welcome"><span className="orb"><Bot size={25}/></span><h3>{t('مساعدك البرمجي','Your coding assistant')}</h3><p>{t('اكتب سؤالك هنا. اكتب سؤالك وسأساعدك في البرمجة.','Type your question here. Ask a coding question and I’ll help.')}</p></div>
+    <div className="welcome"><span className="orb"><Bot size={25}/></span><h3>{t('مساعدك الذكي في البرمجة','Your AI coding partner')}</h3><p>{t('أنا NEXORA AI. أساعدك في إنشاء ملفات JavaScript وJSON، كتابة بوتات Discord، إصلاح الأخطاء وتطوير مشروعك خطوة بخطوة.','I’m NEXORA AI. I can create JavaScript and JSON files, build Discord bots, debug errors, and help improve your project step by step.')}</p></div>
     <div className="prompts">{[t('اشرح لي JavaScript','Explain JavaScript'),t('ساعدني في بناء بوت Discord','Help build a Discord bot'),t('اكتشف أخطاء الكود','Find code errors')].map(x=><button key={x} onClick={()=>setQuestion(x)}><Sparkles size={14}/>{x}</button>)}</div>
     <div className="messages">{messages.map(m=><article key={m.id}><b>{m.q}</b><p style={{whiteSpace:'pre-wrap'}}>{m.a}</p></article>)}</div>
     <form onSubmit={ask}><textarea rows="2" value={question} onChange={e=>setQuestion(e.target.value)} placeholder={t('اكتب سؤالك هنا...','Ask anything...')} aria-label="Message NEXORA AI"/><button type="submit" aria-label="Send" disabled={!question.trim()||aiLoading}><Send size={15}/></button></form>
