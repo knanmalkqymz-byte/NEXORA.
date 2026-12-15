@@ -43,6 +43,7 @@ export default function App(){
  const [user,setUser]=useState(null);
  const [authReady,setAuthReady]=useState(false);
  const [cloudReady,setCloudReady]=useState(false);
+ const [cloudLoadError,setCloudLoadError]=useState(false);
  const [serverUrl,setServerUrl]=useState(readServerUrl);
  const [serverStatus,setServerStatus]=useState('idle');
  const [serverInfo,setServerInfo]=useState('');
@@ -66,10 +67,12 @@ export default function App(){
      if(loadedUserId===current.id)return;
      loadedUserId=current.id;
      setCloudReady(false);
+     setCloudLoadError(false);
      try{
        const {data:row,error}=await supabase.from('nexora_workspaces').select('workspace').eq('user_id',current.id).maybeSingle();
+       if(error)throw error;
        if(!alive)return;
-       if(!error&&row?.workspace){
+       if(row?.workspace){
          const w=row.workspace;
          if(Array.isArray(w.files))setFiles(w.files);
          if(Array.isArray(w.folders))setFolders(w.folders);
@@ -80,7 +83,7 @@ export default function App(){
          if(w.fontSize)setFontSize(w.fontSize);
          if(typeof w.wordWrap==='boolean')setWordWrap(w.wordWrap);
        }
-     }catch(err){console.error('Workspace load failed:',err);}
+     }catch(err){console.error('Workspace load failed:',err);if(alive){setCloudLoadError(true);setSaveState('error');}}
      finally{if(alive)setCloudReady(true);}
    };
    const {data:{subscription}}=supabase.auth.onAuthStateChange((event,session)=>{
@@ -90,6 +93,7 @@ export default function App(){
        queueMicrotask(()=>{if(alive)loadWorkspace(current);});
      }else{
        loadedUserId=null;
+       setCloudLoadError(false);
        setCloudReady(true);
      }
      // Any auth event (including INITIAL_SESSION) completes the initial auth check.
@@ -113,9 +117,19 @@ export default function App(){
  useEffect(()=>{try{localStorage.setItem(SERVER_STORAGE_KEY,serverUrl.trim());}catch{}},[serverUrl]);
  useEffect(()=>{
    const workspace={files,folders,activeId,messages,lang,theme,fontSize,wordWrap};
-   try{localStorage.setItem(STORAGE_KEY,JSON.stringify(workspace));setSaveState('saved');}catch{setSaveState('error');}
-   if(user&&supabase&&cloudReady){setSaveState('syncing');const timer=window.setTimeout(async()=>{const {error}=await supabase.from('nexora_workspaces').upsert({user_id:user.id,workspace,updated_at:new Date().toISOString()},{onConflict:'user_id'});setSaveState(error?'error':'saved');},700);return ()=>window.clearTimeout(timer);}
- },[files,activeId,messages,lang,theme,fontSize,wordWrap,user,cloudReady]);
+   try{localStorage.setItem(STORAGE_KEY,JSON.stringify(workspace));}catch{setSaveState('error');return;}
+   if(user&&supabase){
+     if(!cloudReady)return;
+     if(cloudLoadError){setSaveState('error');return;}
+     setSaveState('syncing');
+     const timer=window.setTimeout(async()=>{
+       const {error}=await supabase.from('nexora_workspaces').upsert({user_id:user.id,workspace,updated_at:new Date().toISOString()},{onConflict:'user_id'});
+       setSaveState(error?'error':'saved');
+     },700);
+     return ()=>window.clearTimeout(timer);
+   }
+   setSaveState('saved');
+ },[files,folders,activeId,messages,lang,theme,fontSize,wordWrap,user,cloudReady,cloudLoadError]);
  async function authSubmit(e){
   e.preventDefault();
   if(!supabase){setAuthError('إعدادات Supabase غير مكتملة. راجع متغيرات Cloudflare ثم أعد النشر.');return;}
