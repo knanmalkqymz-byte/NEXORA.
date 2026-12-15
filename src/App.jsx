@@ -25,6 +25,7 @@ export default function App(){
  const runtimeRef=useRef({});
  const cloudSaveQueueRef=useRef(Promise.resolve());
  const workspaceSnapshotRef=useRef(null);
+ const persistenceContextRef=useRef({user:null,cloudReady:false});
  const [lang,setLang]=useState(savedWorkspace.lang || 'ar');
  const [page,setPage]=useState('editor');
  const [theme,setTheme]=useState(savedWorkspace.theme || 'dark');
@@ -153,12 +154,14 @@ export default function App(){
  useEffect(()=>{try{localStorage.setItem(SERVER_STORAGE_KEY,serverUrl.trim());}catch{}},[serverUrl]);
  const workspaceSnapshot={files,folders,activeId,messages,lang,theme,fontSize,wordWrap,savedAt:Date.now()};
  workspaceSnapshotRef.current=workspaceSnapshot;
+ persistenceContextRef.current={user,cloudReady};
  useEffect(()=>{
    const persistLocal=()=>{
-     if(user&&!cloudReady)return;
+     const context=persistenceContextRef.current;
+     if(context.user&&!context.cloudReady)return;
      try{
        if(workspaceSnapshotRef.current){
-         localStorage.setItem(workspaceStorageKey(user?.id),JSON.stringify(workspaceSnapshotRef.current));
+         localStorage.setItem(workspaceStorageKey(context.user?.id),JSON.stringify(workspaceSnapshotRef.current));
        }
      }catch{}
    };
