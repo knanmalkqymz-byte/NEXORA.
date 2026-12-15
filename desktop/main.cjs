@@ -147,8 +147,8 @@ ipcMain.handle('nexora:command', async (_event, payload) => {
   if (!bin) return { empty: true };
   const allowed = new Set(['node', 'npm', 'npx']);
   if (!allowed.has(bin)) throw new Error('الأوامر المتاحة حالياً: node وnpm وnpx.');
-  if (parts.some(x => /[;&|<>\x60\
-\\r]/.test(x))) throw new Error('هذا الأمر يحتوي على رموز غير مسموحة.');
+  const forbiddenChars = new Set([';', '&', '|', '<', '>', '\u0060', '\\', '\r', '\n']);
+  if (parts.some(part => [...part].some(char => forbiddenChars.has(char)))) throw new Error('هذا الأمر يحتوي على رموز غير مسموحة.');
   const root = await syncProject(payload?.files, payload?.folders);
   if (bin === 'node') return launch(findNode(), parts, root);
   return launchNpm(parts, root, bin);
