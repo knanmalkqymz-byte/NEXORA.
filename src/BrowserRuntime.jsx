@@ -1,24 +1,20 @@
-import React, { forwardRef, useImperativeHandle, useRef, useState } from 'react';
-import { Play, Square, Terminal } from 'lucide-react';
+import React, { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import { Play, Square, Terminal, CornerDownLeft, Trash2 } from 'lucide-react';
 
 let webContainerPromise;
-
 async function getContainer() {
   if (!webContainerPromise) {
-    webContainerPromise = import('@webcontainer/api')
-      .then(({ WebContainer }) => WebContainer.boot())
-      .catch(error => {
-        webContainerPromise = null;
-        throw error;
-      });
+    webContainerPromise = import('@webcontainer/api').then(({ WebContainer }) => WebContainer.boot()).catch(error => {
+      webContainerPromise = null;
+      throw error;
+    });
   }
   return webContainerPromise;
 }
-
 function toTree(files, folders = []) {
   const tree = {};
   for (const folder of folders || []) {
-    const parts = String(folder || '').replace(/^\/+|\/+$/g, '').split('/').filter(Boolean);
+    const parts = String(folder || '').replace(/^\\/+|\\/+$/g, '').split('/').filter(Boolean);
     let cursor = tree;
     for (const part of parts) {
       cursor[part] ||= { directory: {} };
@@ -27,7 +23,7 @@ function toTree(files, folders = []) {
     }
   }
   for (const item of files || []) {
-    const parts = String(item.name || '').replace(/^\/+|\/+$/g, '').split('/').filter(Boolean);
+    const parts = String(item.name || '').replace(/^\\/+|\\/+$/g, '').split('/').filter(Boolean);
     if (!parts.length) continue;
     let cursor = tree;
     for (let i = 0; i < parts.length - 1; i++) {
@@ -37,118 +33,167 @@ function toTree(files, folders = []) {
     }
     cursor[parts[parts.length - 1]] = { file: { contents: String(item.content ?? '') } };
   }
-  if (!tree['package.json']) {
-    tree['package.json'] = { file: { contents: JSON.stringify({ name: 'nexora-project', version: '1.0.0', type: 'module' }, null, 2) } };
-  }
+  if (!tree['package.json']) tree['package.json'] = { file: { contents: JSON.stringify({ name: 'nexora-project', version: '1.0.0', type: 'module' }, null, 2) } };
   return tree;
 }
 
 const BrowserRuntime = forwardRef(function BrowserRuntime({ files = [], folders = [] }, ref) {
   const [status, setStatus] = useState('idle');
-  const [logs, setLogs] = useState(['NEXORA Browser Runtime جاهز.']);
-  const processRef = useRef(null);
+  const [logs, setLogs] = useState(['NEXORA Terminal جاهز. اكتب أمراً للبدء.']);
+  const [command, setCommand] = useState('');
+  const shellRef = useRef(null);
+  const containerRef = useRef(null);
   const mountedRef = useRef(true);
+  const bootingRef = useRef(false);
+  const logRef = useRef(null);
 
   const log = (line) => {
     if (!mountedRef.current) return;
-    setLogs(current => [...current, String(line)].slice(-160));
+    setLogs(current => [...current, String(line).replace(/\\r/g, '')].slice(-400));
   };
 
-  async function stop() {
-    if (processRef.current) {
-      try { processRef.current.kill(); } catch {}
-      processRef.current = null;
+  async function syncFiles(container, currentFiles = files, currentFolders = folders) {
+    const dirs = new Set(['.']);
+    for (const folder of currentFolders || []) {
+      const parts = String(folder).split('/').filter(Boolean);
+      for (let i = 1; i <= parts.length; i++) dirs.add(parts.slice(0, i).join('/'));
     }
-    setStatus('stopped');
-    log('تم إيقاف العملية.');
+    for (const file of currentFiles || []) {
+      const parts = String(file.name).split('/').filter(Boolean);
+      for (let i = 1; i < parts.length; i++) dirs.add(parts.slice(0, i).join('/'));
+    }
+    for (const dir of [...dirs].filter(x => x !== '.').sort((a,b) => a.length-b.length)) {
+      try { await container.fs.mkdir(dir, { recursive: true }); } catch {}
+    }
+    for (const file of currentFiles || []) {
+      if (!file.name || file.name.split('/').some(part => !part || part === '.' || part === '..')) continue;
+      await container.fs.writeFile(file.name, String(file.content ?? ''));
+    }
+    if (!(currentFiles || []).some(file => file.name === 'package.json')) {
+      await container.fs.writeFile('package.json', JSON.stringify({ name: 'nexora-project', version: '1.0.0', type: 'module' }, null, 2));
+    }
+  }
+
+  async function ensureShell() {
+    if (shellRef.current) return shellRef.current;
+    if (bootingRef.current) {
+      while (bootingRef.current) await new Promise(resolve => setTimeout(resolve, 100));
+      if (shellRef.current) return shellRef.current;
+    }
+    bootingRef.current = true;
+    setStatus('starting');
+    try {
+      if (!window.crossOriginIsolated) throw new Error('المتصفح لم يفعّل العزل المطلوب لتشغيل WebContainer. أعد تحميل الصفحة.');
+      log('جارٍ تشغيل بيئة Node.js...');
+      const container = await getContainer();
+      containerRef.current = container;
+      await container.mount(toTree(files, folders));
+      const shell = await container.spawn('jsh', { terminal: { cols: 100, rows: 24 } });
+      shellRef.current = shell;
+      shell.output.pipeTo(new WritableStream({ write(data) { log(data); } })).catch(() => {});
+      shell.exit.then(code => {
+        if (shellRef.current === shell) shellRef.current = null;
+        if (mountedRef.current) setStatus('stopped');
+        log('انتهت جلسة الطرفية برمز خروج: ' + code);
+      }).catch(error => log('خطأ في الطرفية: ' + error.message));
+      setStatus('running');
+      log('تم تشغيل الطرفية. جرّب: node -v أو npm init -y');
+      return shell;
+    } finally {
+      bootingRef.current = false;
+    }
+  }
+
+  async function sendCommand(value = command) {
+    const text = value.trim();
+    if (!text) return;
+    setCommand('');
+    try {
+      const shell = await ensureShell();
+      log('$ ' + text);
+      shell.input.write(text + '\n');
+    } catch (error) {
+      setStatus('error');
+      log('تعذر تنفيذ الأمر: ' + (error?.message || String(error)));
+    }
   }
 
   async function run() {
-    if (status === 'starting' || status === 'running') return;
-    if (!files.some(file => file.name === 'index.js') && !files.some(file => file.name === 'package.json')) {
-      setLogs(['لم يتم العثور على index.js أو package.json. أنشئ ملف البوت أولاً.']);
-      setStatus('idle');
-      return;
-    }
-    setLogs([]);
-    setStatus('starting');
     try {
-      if (!window.crossOriginIsolated) {
-        throw new Error('المتصفح لم يفعّل العزل المطلوب. أعد تحميل الصفحة بعد تحديث إعدادات الاستضافة.');
-      }
-      log('جارٍ تجهيز بيئة Node.js داخل علامة التبويب...');
-      const container = await getContainer();
-      await container.mount(toTree(files, folders));
+      const shell = await ensureShell();
       const packageFile = files.find(file => file.name === 'package.json');
       let packageData = {};
       if (packageFile) {
         try { packageData = JSON.parse(packageFile.content || '{}'); }
         catch { throw new Error('ملف package.json يحتوي على JSON غير صالح.'); }
       }
-      log('جارٍ تثبيت الحزم...');
-      const install = await container.spawn('npm', ['install']);
-      install.output.pipeTo(new WritableStream({ write(data) { log(data); } })).catch(() => {});
-      const installCode = await install.exit;
-      if (installCode !== 0) throw new Error('فشل تثبيت الحزم. راجع السجلات أعلاه.');
-      let command, args;
-      if (packageData.scripts?.start) {
-        command = 'npm';
-        args = ['start'];
-      } else if (files.some(file => file.name === 'index.js')) {
-        command = 'node';
-        args = ['index.js'];
-      } else {
-        throw new Error('أضف scripts.start إلى package.json أو أنشئ index.js.');
+      const target = packageData.scripts?.start ? 'npm start' : files.some(file => file.name === 'index.js') ? 'node index.js' : '';
+      if (!target) {
+        log('لم أجد scripts.start أو index.js. أنشئ ملف index.js أو أضف start داخل package.json.');
+        return;
       }
-      log('جارٍ تشغيل: ' + command + ' ' + args.join(' '));
-      const child = await container.spawn(command, args);
-      processRef.current = child;
-      child.output.pipeTo(new WritableStream({
-        write(data) { log(data); }
-      })).catch(() => {});
-      setStatus('running');
-      child.exit.then(code => {
-        if (processRef.current === child) processRef.current = null;
-        setStatus('stopped');
-        log('انتهت العملية برمز خروج: ' + code);
-      }).catch(error => {
-        setStatus('error');
-        log('خطأ في العملية: ' + error.message);
-      });
+      await syncFiles(containerRef.current);
+      log('$ ' + target);
+      shell.input.write(target + '\n');
     } catch (error) {
       setStatus('error');
       log('تعذر التشغيل: ' + (error?.message || String(error)));
     }
   }
 
-  useImperativeHandle(ref, () => ({ run, stop }), [files, status]);
+  async function stop() {
+    const shell = shellRef.current;
+    if (shell) {
+      try { shell.kill(); } catch {}
+      shellRef.current = null;
+    }
+    setStatus('stopped');
+    log('تم إيقاف جلسة الطرفية.');
+  }
 
-  React.useEffect(() => {
+  useEffect(() => {
+    if (!containerRef.current || !shellRef.current) return;
+    syncFiles(containerRef.current, files, folders).catch(error => log('تعذرت مزامنة الملفات: ' + error.message));
+  }, [files, folders]);
+
+  useEffect(() => {
+    if (logRef.current) logRef.current.scrollTop = logRef.current.scrollHeight;
+  }, [logs]);
+
+  useImperativeHandle(ref, () => ({ run, stop, sendCommand }), [files, folders, command]);
+
+  useEffect(() => {
     mountedRef.current = true;
     const handlePageHide = () => {
-      try { processRef.current?.kill(); } catch {}
-      processRef.current = null;
+      try { shellRef.current?.kill(); } catch {}
+      shellRef.current = null;
     };
     window.addEventListener('pagehide', handlePageHide);
     return () => {
       mountedRef.current = false;
       window.removeEventListener('pagehide', handlePageHide);
-      try { processRef.current?.kill(); } catch {}
-      processRef.current = null;
+      try { shellRef.current?.kill(); } catch {}
+      shellRef.current = null;
     };
   }, []);
 
   return <section className="browser-runtime">
     <div className="browser-runtime-head">
-      <div><Terminal size={15}/><b>NODE.JS SESSION</b></div>
-      <span className={'runtime-state ' + status}>{status === 'running' ? 'يعمل' : status === 'starting' ? 'جارٍ التشغيل' : status === 'error' ? 'خطأ' : 'متوقف'}</span>
+      <div><Terminal size={15}/><b>TERMINAL · NODE.JS</b></div>
+      <span className={'runtime-state ' + status}>{status === 'running' ? 'متصل' : status === 'starting' ? 'جارٍ البدء' : status === 'error' ? 'خطأ' : 'متوقف'}</span>
     </div>
     <div className="browser-runtime-actions">
-      <button className="run" onClick={run} disabled={status === 'starting' || status === 'running'}><Play size={13}/>{status === 'starting' ? 'جارٍ التجهيز' : 'تشغيل'}</button>
-      <button className="runtime-stop" onClick={stop} disabled={status !== 'running'}><Square size={12}/> إيقاف</button>
+      <button className="run" onClick={run}><Play size={13}/> تشغيل المشروع</button>
+      <button className="runtime-stop" onClick={stop} disabled={!shellRef.current}><Square size={12}/> إيقاف</button>
+      <button className="runtime-clear" onClick={() => setLogs([])}><Trash2 size={12}/> مسح</button>
     </div>
-    <pre className="browser-runtime-logs">{logs.join('\n')}</pre>
-    <small className="browser-runtime-note">التنفيذ داخل المتصفح؛ إغلاق الصفحة ينهي الجلسة. توافق مكتبات Discord واتصال Gateway يحتاج اختبارًا، وقد لا يعمل بسبب قيود شبكة المتصفح. على iPhone قد يوقف iOS الصفحة في الخلفية.</small>
+    <pre className="browser-runtime-logs" ref={logRef}>{logs.join('')}</pre>
+    <form className="terminal-command-form" onSubmit={e => { e.preventDefault(); sendCommand(); }}>
+      <span className="terminal-prompt">›</span>
+      <input value={command} onChange={e => setCommand(e.target.value)} placeholder="اكتب أمراً مثل npm install discord.js" autoCapitalize="off" autoCorrect="off" spellCheck="false"/>
+      <button type="submit" aria-label="تنفيذ الأمر" disabled={!command.trim()}><CornerDownLeft size={16}/></button>
+    </form>
+    <small className="browser-runtime-note">يدعم أوامر Node.js وnpm وnpx وعمليات الملفات داخل بيئة المتصفح. إغلاق الصفحة ينهي الجلسة، وقد لا تعمل كل مكتبات الخوادم أو اتصالات Discord داخل المتصفح.</small>
   </section>;
 });
 
