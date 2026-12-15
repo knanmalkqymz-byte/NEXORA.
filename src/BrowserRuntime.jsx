@@ -193,9 +193,19 @@ const BrowserRuntime = forwardRef(function BrowserRuntime({ files = [], folders 
     if (!desktopBridge?.isDesktop) return;
     log('تم اكتشاف NEXORA Desktop — التشغيل المحلي على Windows جاهز.');
     const offOutput = desktopBridge.onOutput?.(chunk => log(chunk));
-    const offFiles = desktopBridge.onFiles?.(data => {\n      if (mountedRef.current && Array.isArray(data?.files)) {\n        onWorkspaceChangeRef.current?.(data.files, Array.isArray(data.folders) ? data.folders : []);\n        log('تمت مزامنة ملفات الطرفية مع مساحة العمل.');\n      }\n    });\n    const offExit = desktopBridge.onExit?.(info => {
+    const offFiles = desktopBridge.onFiles?.(data => {
+      if (mountedRef.current && Array.isArray(data?.files)) {
+        onWorkspaceChangeRef.current?.(data.files, Array.isArray(data.folders) ? data.folders : []);
+        log('تمت مزامنة ملفات الطرفية مع مساحة العمل.');
+      }
+    });
+    const offExit = desktopBridge.onExit?.(info => {
       if (mountedRef.current) setStatus('stopped');
-      log(info?.stopped ? '\r\n[تم الإيقاف]\r\n' : '\r\n[انتهت العملية: ' + info?.code + ']\r\n');
+      log(info?.stopped ? '\r
+[تم الإيقاف]\r
+' : '\r
+[انتهت العملية: ' + info?.code + ']\r
+');
     });
     return () => { offOutput?.(); offFiles?.(); offExit?.(); };
   }, []);
@@ -245,14 +255,17 @@ const BrowserRuntime = forwardRef(function BrowserRuntime({ files = [], folders 
       const text = value.trim();
       if (!text) return;
       setCommand('');
-      log('\r\n$ ' + text + '\r\n');
+      log('\r
+$ ' + text + '\r
+');
       setStatus('starting');
       try {
         await desktopBridge.runCommand({ command: text, files: latestFilesRef.current, folders: latestFoldersRef.current });
         setStatus('running');
       } catch (error) {
         setStatus('error');
-        log('[خطأ] ' + (error?.message || String(error)) + '\r\n');
+        log('[خطأ] ' + (error?.message || String(error)) + '\r
+');
       }
       return;
     }
@@ -262,7 +275,8 @@ const BrowserRuntime = forwardRef(function BrowserRuntime({ files = [], folders 
     try {
       const shell = await ensureShell();
       // jsh echoes the command through its terminal output; do not print it a second time.
-      await writeShellInput(shell, text + '\n');
+      await writeShellInput(shell, text + '
+');
     } catch (error) {
       setStatus('error');
       log('تعذر تنفيذ الأمر: ' + (error?.message || String(error)));
@@ -272,13 +286,16 @@ const BrowserRuntime = forwardRef(function BrowserRuntime({ files = [], folders 
   async function run() {
     if (desktopBridge?.isDesktop) {
       setStatus('starting');
-      log('\r\n[تشغيل المشروع محلياً على Windows...]\r\n');
+      log('\r
+[تشغيل المشروع محلياً على Windows...]\r
+');
       try {
         await desktopBridge.runProject({ files: latestFilesRef.current, folders: latestFoldersRef.current });
         setStatus('running');
       } catch (error) {
         setStatus('error');
-        log('[خطأ] ' + (error?.message || String(error)) + '\r\n');
+        log('[خطأ] ' + (error?.message || String(error)) + '\r
+');
       }
       return;
     }
@@ -308,7 +325,8 @@ const BrowserRuntime = forwardRef(function BrowserRuntime({ files = [], folders 
       }
       await syncFiles(containerRef.current);
       // Let the interactive shell echo the command once, just like a normal VS Code terminal.
-      await writeShellInput(shell, target + '\n');
+      await writeShellInput(shell, target + '
+');
     } catch (error) {
       setStatus('error');
       log('تعذر التشغيل: ' + (error?.message || String(error)));
