@@ -10,6 +10,10 @@ const iconFor = (name='') => name.endsWith('.json') ? FileJson : FileCode2;
 
 export default function App(){
  const [lang,setLang]=useState('ar');
+ const [page,setPage]=useState('editor');
+ const [theme,setTheme]=useState('dark');
+ const [fontSize,setFontSize]=useState(13);
+ const [wordWrap,setWordWrap]=useState(true);
  const [files,setFiles]=useState(starterFiles);
  const [activeId,setActiveId]=useState(null);
  const [newName,setNewName]=useState('');
@@ -43,12 +47,13 @@ export default function App(){
    e.preventDefault();const q=question.trim();if(!q)return;
    setMessages(v=>[...v,{id:Date.now(),q}]);setQuestion('');
  }
- return <div className="app" dir={ar?'rtl':'ltr'}>
+ return <div className={'app '+(theme==='light'?'light-theme':'')} dir={ar?'rtl':'ltr'}>
   <header>
    <div className="brand"><span className="logo"><Zap size={20}/></span><div><b>NEXORA</b><small>STUDIO</small></div></div>
    <div className="project"><Folder size={15}/>{t('مشروع جديد','New project')}<ChevronDown size={14}/></div>
    <div className="spacer"/>
    <span className="online">● {t('مساحة عمل','Workspace')}</span>
+   <button className="ghost" onClick={()=>setPage(page==='settings'?'editor':'settings')}><Settings2 size={16}/><span className="header-label">{t('الإعدادات','Settings')}</span></button>
    <button className="ghost" onClick={()=>setLang(ar?'en':'ar')}><Languages size={16}/>{ar?'EN':'عربي'}</button>
    <button className="ghost" onClick={()=>setShowNew(true)}><FilePlus2 size={16}/><span className="header-label">{t('ملف جديد','New file')}</span></button>
    <button className="run" onClick={()=>notify(t('تشغيل الأكواد يحتاج خادماً آمناً — غير متاح حالياً','Code execution needs a secure server — not available yet'))}><Play size={14}/>{t('تشغيل','Run')}</button>
@@ -62,7 +67,16 @@ export default function App(){
       files.map(f=>{const Icon=iconFor(f.name);return <div className="file-row" key={f.id}><button className={'file '+(activeId===f.id?'chosen':'')} onClick={()=>{setActiveId(f.id);setShowFiles(false)}}><Icon size={15}/>{f.name}</button><button className="delete-file" title={t('حذف','Delete')} onClick={()=>{setFiles(v=>v.filter(x=>x.id!==f.id));if(activeId===f.id)setActiveId(null)}}><Trash2 size={13}/></button></div>})}
     <div className="safe">◇ {t('ملفات داخل جلسة المتصفح','Files in this browser session')}</div>
    </aside>
-   <main>
+   <main className={page==='settings'?'settings-view':''}>
+    <section className="settings-page">
+     <div className="settings-heading"><div><span className="settings-kicker">NEXORA STUDIO</span><h2>{t('الإعدادات','Settings')}</h2><p>{t('خصص بيئة البرمجة حسب احتياجك','Customize your coding environment')}</p></div><button className="ghost" onClick={()=>setPage('editor')}><Code2 size={15}/>{t('العودة للمحرر','Back to editor')}</button></div>
+     <div className="settings-grid">
+      <section className="settings-card"><h3>{t('المظهر','Appearance')}</h3><p>{t('اختر شكل مساحة العمل','Choose your workspace theme')}</p><div className="setting-control"><label>{t('السمة','Theme')}</label><select value={theme} onChange={e=>setTheme(e.target.value)}><option value="dark">{t('داكن','Dark')}</option><option value="light">{t('فاتح','Light')}</option></select></div><div className="setting-control"><label>{t('لغة الواجهة','Interface language')}</label><select value={lang} onChange={e=>setLang(e.target.value)}><option value="ar">العربية</option><option value="en">English</option></select></div></section>
+      <section className="settings-card"><h3>{t('المحرر','Editor')}</h3><p>{t('تحكم بطريقة عرض وكتابة الكود','Control how code is displayed and edited')}</p><div className="setting-control"><label>{t('حجم الخط','Font size')} · {fontSize}px</label><input type="range" min="11" max="22" value={fontSize} onChange={e=>setFontSize(Number(e.target.value))}/></div><div className="setting-control"><label>{t('التفاف الأسطر','Word wrap')}</label><input type="checkbox" checked={wordWrap} onChange={e=>setWordWrap(e.target.checked)}/></div></section>
+      <section className="settings-card"><h3>{t('مساعد الذكاء الاصطناعي','AI assistant')}</h3><p>{t('اربط مزود AI لاحقاً من الخادم الآمن. لا تضع مفاتيح API في المتصفح.','Connect an AI provider later through a secure backend. Never put API keys in the browser.')}</p><div className="setting-status"><Sparkles size={16}/>{t('بانتظار ربط خدمة AI','AI service not connected')}</div></section>
+      <section className="settings-card"><h3>{t('الحساب وتسجيل الدخول','Account & sign-in')}</h3><p>{t('تسجيل Google وApple وGitHub يحتاج إعداد مزود هوية وخادم مصادقة.','Google, Apple and GitHub sign-in require an identity provider and authentication backend.')}</p><div className="setting-status">{t('تسجيل الدخول غير مفعّل حالياً','Sign-in is not enabled yet')}</div></section>
+     </div><div className="settings-note">{t('بعض الخيارات تحفظ داخل جلسة المتصفح فقط في هذه النسخة.','Some preferences are kept only for this browser session in this version.')}</div>
+    </section>
     <div className="tab">
      <button className="mobile-files" onClick={()=>setShowFiles(v=>!v)}><FolderOpen size={16}/></button>
      {active ? <><FileCode2 size={15}/>{active.name}</> : <><Code2 size={15}/>{t('محرر فارغ','Empty editor')}</>}
@@ -72,7 +86,7 @@ export default function App(){
     </div>
     {showFiles&&<div className="mobile-file-list">{files.map(f=><button key={f.id} onClick={()=>{setActiveId(f.id);setShowFiles(false)}}>{f.name}</button>)}<button onClick={()=>{setShowNew(true);setShowFiles(false)}}><Plus size={14}/>{t('ملف جديد','New file')}</button></div>}
     <div className="crumb">{active ? active.name.split('/').join('　›　') : t('ابدأ بإنشاء ملف جديد','Create a file to get started')}<span>{active?languageFor(active.name):'NEXORA'}</span></div>
-    {active ? <div className="editor"><div className="numbers">{Array.from({length:lineCount},(_,i)=><div key={i}>{i+1}</div>)}</div><textarea spellCheck="false" value={active.content} onChange={e=>updateCode(e.target.value)} aria-label="Code editor" autoCapitalize="off" autoCorrect="off" /></div> :
+    {active ? <div className="editor"><div className="numbers">{Array.from({length:lineCount},(_,i)=><div key={i}>{i+1}</div>)}</div><textarea style={{fontSize:fontSize+'px',whiteSpace:wordWrap?'pre-wrap':'pre'}} spellCheck="false" value={active.content} onChange={e=>updateCode(e.target.value)} aria-label="Code editor" autoCapitalize="off" autoCorrect="off" /></div> :
       <div className="blank-state"><div className="blank-icon"><Braces size={30}/></div><h2>{t('مساحة عملك جاهزة','Your workspace is ready')}</h2><p>{t('ابدأ بإنشاء ملف JavaScript أو JSON أو أي ملف تحتاجه.','Create a JavaScript, JSON, or any file you need to begin.')}</p><button className="run" onClick={()=>setShowNew(true)}><Plus size={15}/>{t('إنشاء أول ملف','Create your first file')}</button></div>}
     {term&&<section className="terminal"><div className="terminal-title">{t('الطرفية','TERMINAL')}<button className="small" onClick={()=>setTerm(false)}><X size={14}/></button></div><p><b>nexora</b> ~/project $ {t('جاهز للعمل','Ready')}</p><small>{t('الطرفية تفاعلية لاحقاً بعد تجهيز الخادم.','Terminal commands will be enabled after the server is configured.')}</small></section>}
     <footer>{active?languageFor(active.name):'NEXORA'}<span>UTF-8</span><span> {files.length} {t('ملفات','files')} </span></footer>
