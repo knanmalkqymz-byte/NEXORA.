@@ -414,6 +414,11 @@ async function signOut(){if(supabase)await supabase.auth.signOut();setUser(null)
        if(event.shiftKey)download();else saveWorkspaceNow();
        return;
      }
+     if(key==='a'&&isEditor){
+       event.preventDefault();
+       editorRef.current?.getAction('editor.action.selectAll')?.run();
+       return;
+     }
      if(isTypingField)return;
      if(key==='f'&&event.shiftKey){event.preventDefault();setShowGlobalSearch(true);setGlobalSearchQuery('');return;}
      if(key==='f'){event.preventDefault();editorRef.current?.getAction('actions.find')?.run();return;}
