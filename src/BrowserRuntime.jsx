@@ -268,8 +268,7 @@ const BrowserRuntime = forwardRef(function BrowserRuntime({ files = [], folders 
     try {
       const shell = await ensureShell();
       // jsh echoes the command through its terminal output; do not print it a second time.
-      await writeShellInput(shell, text + '
-');
+      await writeShellInput(shell, text + '\n');
     } catch (error) {
       setStatus('error');
       log('تعذر تنفيذ الأمر: ' + (error?.message || String(error)));
@@ -315,8 +314,7 @@ const BrowserRuntime = forwardRef(function BrowserRuntime({ files = [], folders 
       }
       await syncFiles(containerRef.current);
       // Let the interactive shell echo the command once, just like a normal VS Code terminal.
-      await writeShellInput(shell, target + '
-');
+      await writeShellInput(shell, target + '\n');
     } catch (error) {
       setStatus('error');
       log('تعذر التشغيل: ' + (error?.message || String(error)));
