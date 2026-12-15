@@ -101,7 +101,7 @@ export default function App(){
          if(w.fontSize)setFontSize(w.fontSize);
          if(typeof w.wordWrap==='boolean')setWordWrap(w.wordWrap);
        }else{
-         const seed=accountCache.files?accountCache:legacyCache;
+         const seed=Array.isArray(accountCache.files)&&accountCache.files.length?accountCache:legacyCache;
          setFiles(Array.isArray(seed.files)?seed.files:starterFiles);
          setFolders(Array.isArray(seed.folders)?seed.folders:[]);
          setActiveId(seed.activeId ?? seed.files?.[0]?.id ?? (seed.files===undefined?'welcome-readme':null));
@@ -125,7 +125,6 @@ export default function App(){
        setConfirmNewPassword('');
      }
      if(current){
-       setCloudReady(false);
        queueMicrotask(()=>{if(alive)loadWorkspace(current);});
      }else{
        loadedUserId=null;
@@ -263,7 +262,7 @@ export default function App(){
  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){setAuthError('أدخل بريدك الإلكتروني أولاً.');return;}
  setResetBusy(true);setAuthError('');setResetEmailSent(false);
  try{
-  const {error}=await supabase.auth.resetPasswordForEmail(email,{redirectTo:window.location.origin+window.location.pathname});
+  const {error}=await supabase.auth.resetPasswordForEmail(email,{redirectTo:'https://nexora-102.pages.dev/'});
   if(error)throw error;
   setResetEmailSent(true);
   setAuthError('إذا كان هذا البريد مسجلاً، فستصلك رسالة لإعادة تعيين كلمة المرور. افحص الوارد والرسائل غير المرغوب فيها.');
