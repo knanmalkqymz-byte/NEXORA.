@@ -55,3 +55,42 @@
 .host-features b{color:#e6e8f2;font-size:11px}
 .host-features p{margin:0;line-height:1.6}
 @media(max-width:700px){.host-controls{padding:0 12px}.host-features{padding:12px}.host-result{padding:8px}}
+
+
+/* NEXORA device-specific workspace layout */
+@media (min-width:701px){
+ .layout{display:flex;flex-wrap:nowrap;overflow:hidden}
+ .layout>main{order:0;height:auto;min-height:0;flex:1 1 auto}
+ .layout>.files{display:flex;order:-1;flex:0 0 205px}
+ .layout>.assistant{display:flex;order:1;flex:0 0 285px;height:auto;min-height:0}
+ .mobile-files,.mobile-file-list{display:none!important}
+}
+@media (max-width:700px){
+ .app{height:100dvh;min-height:0;overflow:hidden}
+ header{height:54px;min-height:54px;padding:0 7px;gap:5px}
+ .brand{gap:6px}.brand b{font-size:12px}.logo{width:29px;height:29px}
+ header>.ghost{padding:7px 8px}
+ header>.run{padding:8px 10px;white-space:nowrap}
+ .layout{height:calc(100dvh - 54px);min-height:0;display:flex;flex-direction:row;flex-wrap:wrap;overflow-y:auto;overflow-x:hidden;align-content:flex-start}
+ .layout>main{order:0;flex:0 0 100%;width:100%;height:58%;min-height:320px;max-height:680px}
+ .layout>.files,.layout>.rail{display:none!important}
+ .layout>.assistant{order:1;flex:0 0 100%;width:100%;height:auto;min-height:260px;max-height:none;border-left:0;border-top:1px solid #292d40}
+ .tab{height:40px;padding:0 9px}
+ .crumb{height:29px;padding:8px 11px}
+ .monaco-editor-wrap{min-height:150px}
+ .monaco-editor-wrap .monaco-editor .minimap{display:none}
+ .terminal{height:110px}
+ .assistant .welcome{padding:13px 14px 9px}
+ .assistant .host-features{grid-template-columns:1fr 1fr;gap:9px 12px}
+ .assistant .host-features b{grid-column:1/-1}
+ .assistant .warning{font-size:9px;line-height:1.6}
+ .settings-view{height:100%!important;min-height:0!important}
+ .settings-view>.settings-page{min-height:100%;overflow:auto}
+}
+@media(max-width:380px){
+ header{gap:3px;padding:0 5px}
+ .brand small{display:none}
+ header>.ghost{padding:6px}
+ header>.run{padding:7px 8px;font-size:9px}
+ .layout>main{height:56%;min-height:300px}
+}
