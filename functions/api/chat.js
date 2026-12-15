@@ -8,6 +8,33 @@ function safePath(value) {
   return path;
 }
 export async function onRequestPost({ request, env }) {
+  const origin = request.headers.get('Origin');
+  if (origin && origin !== new URL(request.url).origin) {
+    return Response.json({ error: 'الطلب مرفوض.' }, { status: 403 });
+  }
+  const contentLength = Number(request.headers.get('Content-Length') || 0);
+  if (contentLength > 500000) return Response.json({ error: 'حجم الطلب أكبر من المسموح.' }, { status: 413 });
+  const authorization = request.headers.get('Authorization') || '';
+  const accessToken = authorization.match(/^Bearer\\s+(.+)$/i)?.[1];
+  const supabaseUrl = (env.SUPABASE_URL || env.VITE_SUPABASE_URL || '').replace(/\\/+$/, '');
+  const supabaseAnonKey = env.SUPABASE_ANON_KEY || env.VITE_SUPABASE_ANON_KEY;
+  if (!supabaseUrl || !supabaseAnonKey) {
+    return Response.json({ error: 'خدمة التحقق من الحساب غير مهيأة على الخادم.' }, { status: 503 });
+  }
+  if (!accessToken) return Response.json({ error: 'سجّل الدخول أولاً لاستخدام NEXORA AI.' }, { status: 401 });
+  let verifiedUser;
+  try {
+    const authResponse = await fetch(supabaseUrl + '/auth/v1/user', {
+      headers: { apikey: supabaseAnonKey, Authorization: 'Bearer ' + accessToken }
+    });
+    if (!authResponse.ok) return Response.json({ error: 'جلسة الدخول غير صالحة أو انتهت. سجّل الدخول مجدداً.' }, { status: 401 });
+    verifiedUser = await authResponse.json();
+  } catch {
+    return Response.json({ error: 'تعذر التحقق من جلسة الحساب.' }, { status: 503 });
+  }
+  if (!verifiedUser?.id || !verifiedUser?.email_confirmed_at) {
+    return Response.json({ error: 'يجب تأكيد البريد الإلكتروني قبل استخدام الخدمة.' }, { status: 403 });
+  }
   let body;
   try { body = await request.json(); } catch { return Response.json({ error: 'صيغة الطلب غير صحيحة.' }, { status: 400 }); }
   const { message, code = '', filename = '', files: incomingFiles = [] } = body || {};
