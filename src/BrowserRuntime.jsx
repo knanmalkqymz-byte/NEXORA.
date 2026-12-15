@@ -104,6 +104,15 @@ const BrowserRuntime = forwardRef(function BrowserRuntime({ files = [], folders 
     }
   }
 
+  async function writeShellInput(shell, value) {
+    const writer = shell.input.getWriter();
+    try {
+      await writer.write(value);
+    } finally {
+      writer.releaseLock();
+    }
+  }
+
   async function sendCommand(value = command) {
     const text = value.trim();
     if (!text) return;
@@ -111,7 +120,7 @@ const BrowserRuntime = forwardRef(function BrowserRuntime({ files = [], folders 
     try {
       const shell = await ensureShell();
       log('$ ' + text);
-      shell.input.write(text + '\n');
+      await writeShellInput(shell, text + '\n');
     } catch (error) {
       setStatus('error');
       log('تعذر تنفيذ الأمر: ' + (error?.message || String(error)));
@@ -134,7 +143,7 @@ const BrowserRuntime = forwardRef(function BrowserRuntime({ files = [], folders 
       }
       await syncFiles(containerRef.current);
       log('$ ' + target);
-      shell.input.write(target + '\n');
+      await writeShellInput(shell, target + '\n');
     } catch (error) {
       setStatus('error');
       log('تعذر التشغيل: ' + (error?.message || String(error)));
