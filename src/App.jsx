@@ -154,7 +154,8 @@ export default function App(){
      const response=await fetch(apiBase+'/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:q,code:active?.content||'',filename:active?.name||'',files})});
      const data=await response.json();
      if(!response.ok)throw new Error(data.error||'تعذر الاتصال بالخادم');
-     if(Array.isArray(data.files)){setFiles(data.files);if(data.files.length && !data.files.some(f=>f.id===activeId))setActiveId(data.files[0].id);}\n     setMessages(v=>v.map(m=>m.id===id?{...m,a:data.answer}:m));
+     if(Array.isArray(data.files)){setFiles(data.files);if(data.files.length && !data.files.some(f=>f.id===activeId))setActiveId(data.files[0].id);}
+     setMessages(v=>v.map(m=>m.id===id?{...m,a:data.answer}:m));
    }catch(err){
      setMessages(v=>v.map(m=>m.id===id?{...m,a:t('تعذر الحصول على رد: ','Could not get a reply: ')+(err.message||'Network error')}:m));
    }finally{setAiLoading(false)}
