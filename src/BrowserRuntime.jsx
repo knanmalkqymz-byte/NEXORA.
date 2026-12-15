@@ -9,8 +9,17 @@ function getContainer() {
   return webContainerPromise;
 }
 
-function toTree(files) {
+function toTree(files, folders = []) {
   const tree = {};
+  for (const folder of folders || []) {
+    const parts = String(folder || '').replace(/^\\/+|\\/+$/g, '').split('/').filter(Boolean);
+    let cursor = tree;
+    for (const part of parts) {
+      cursor[part] ||= { directory: {} };
+      if (!cursor[part].directory) throw new Error('تعارض بين ملف ومجلد: ' + folder);
+      cursor = cursor[part].directory;
+    }
+  }
   for (const item of files || []) {
     const parts = String(item.name || '').replace(/^\/+|\/+$/g, '').split('/').filter(Boolean);
     if (!parts.length) continue;
@@ -28,7 +37,7 @@ function toTree(files) {
   return tree;
 }
 
-const BrowserRuntime = forwardRef(function BrowserRuntime({ files = [] }, ref) {
+const BrowserRuntime = forwardRef(function BrowserRuntime({ files = [], folders = [] }, ref) {
   const [status, setStatus] = useState('idle');
   const [logs, setLogs] = useState(['NEXORA Browser Runtime جاهز.']);
   const processRef = useRef(null);
@@ -63,7 +72,7 @@ const BrowserRuntime = forwardRef(function BrowserRuntime({ files = [] }, ref) {
       }
       log('جارٍ تجهيز بيئة Node.js داخل علامة التبويب...');
       const container = await getContainer();
-      await container.mount(toTree(files));
+      await container.mount(toTree(files, folders));
       const packageFile = files.find(file => file.name === 'package.json');
       let packageData = {};
       if (packageFile) {
