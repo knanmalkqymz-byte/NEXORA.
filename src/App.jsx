@@ -479,7 +479,7 @@ async function signOut(){if(supabase)await supabase.auth.signOut();setUser(null)
     <div className="shortcut-dialog-heading"><b>بحث في جميع الملفات · Global Search</b><kbd>ESC</kbd></div>
     <input autoFocus value={globalSearchQuery} onChange={e=>setGlobalSearchQuery(e.target.value)} placeholder="اكتب كلمة أو نصاً للبحث في المشروع..." />
     <div className="shortcut-results">
-     {globalSearchQuery.trim()?files.flatMap(file=>file.content.split('\\n').map((line,index)=>({file,line,index})).filter(item=>item.line.toLowerCase().includes(globalSearchQuery.trim().toLowerCase())).map(item=>({...item,key:file.id+'-'+item.index}))).slice(0,100).map(item=><button key={item.key} onClick={()=>{setActiveId(item.file.id);setShowGlobalSearch(false);setShowFiles(false);}}><Search size={14}/><span><b>{item.file.name}:{item.index+1}</b><small>{item.line.trim().slice(0,150)||'سطر فارغ'}</small></span></button>):<p>اكتب كلمة لعرض نتائج البحث في كل ملفات المشروع.</p>}
+     {globalSearchQuery.trim()?files.flatMap(file=>file.content.split('\n').map((line,index)=>({file,line,index})).filter(item=>item.line.toLowerCase().includes(globalSearchQuery.trim().toLowerCase())).map(item=>({...item,key:file.id+'-'+item.index}))).slice(0,100).map(item=><button key={item.key} onClick={()=>{setActiveId(item.file.id);setShowGlobalSearch(false);setShowFiles(false);}}><Search size={14}/><span><b>{item.file.name}:{item.index+1}</b><small>{item.line.trim().slice(0,150)||'سطر فارغ'}</small></span></button>):<p>اكتب كلمة لعرض نتائج البحث في كل ملفات المشروع.</p>}
     </div>
     <small className="shortcut-hint">Ctrl + Shift + F للبحث في المشروع</small>
    </section>
