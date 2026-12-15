@@ -33,6 +33,36 @@ async function syncProject(files, folders) {
   }
   return root;
 }
+
+async function scanProject() {
+  const root = projectRoot();
+  const files = [];
+  const folders = [];
+  const ignored = new Set(['node_modules', '.git', '.npm', '.cache']);
+  async function walk(dir, relative = '') {
+    let entries = [];
+    try { entries = await fs.readdir(dir, { withFileTypes: true }); } catch { return; }
+    for (const entry of entries) {
+      if (ignored.has(entry.name)) continue;
+      const full = path.join(dir, entry.name);
+      const rel = relative ? relative + '/' + entry.name : entry.name;
+      if (entry.isDirectory()) {
+        folders.push(rel);
+        await walk(full, rel);
+      } else if (entry.isFile()) {
+        try {
+          const data = await fs.readFile(full);
+          if (data.length > 2 * 1024 * 1024 || data.includes(0)) continue;
+          const content = new TextDecoder('utf-8', { fatal: true }).decode(data);
+          files.push({ id: 'desktop-' + encodeURIComponent(rel), name: rel, content });
+        } catch {}
+      }
+    }
+  }
+  await walk(root);
+  send('nexora:files', { files, folders });
+}
+
 function stopActive() {
   if (!active) return false;
   if (process.platform === 'win32') {
@@ -76,6 +106,7 @@ function launch(executable, args, cwd) {
   child.on('close', code => {
     if (active === child) active = null;
     send('nexora:exit', { code });
+    scanProject().catch(() => {});
   });
   return { pid: child.pid };
 }
