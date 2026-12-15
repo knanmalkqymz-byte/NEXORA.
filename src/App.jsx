@@ -150,7 +150,7 @@ export default function App(){
   e.preventDefault();
   if(!supabase)return;
   const token=authOtp.trim();
-  if(!/^\\d{6}$/.test(token)){setAuthError('أدخل رمز التحقق المكوّن من 6 أرقام.');return;}
+  if(token.length!==6 || [...token].some(ch=>ch<'0'||ch>'9')){setAuthError('أدخل رمز التحقق المكوّن من 6 أرقام.');return;}
   setAuthBusy(true);setAuthError('');
   try{
     const {error}=await supabase.auth.verifyOtp({
@@ -321,7 +321,7 @@ export default function App(){
      {authOtpPending ? <>
       <p>أدخل رمز التحقق المكوّن من 6 أرقام المرسل إلى:</p>
       <b>{authEmail.trim().toLowerCase()}</b>
-      <input inputMode="numeric" autoComplete="one-time-code" maxLength={6} required value={authOtp} onChange={e=>setAuthOtp(e.target.value.replace(/\\D/g,'').slice(0,6))} placeholder="000000"/>
+      <input inputMode="numeric" autoComplete="one-time-code" maxLength={6} required value={authOtp} onChange={e=>setAuthOtp(e.target.value.split('').filter(ch=>ch>='0'&&ch<='9').join('').slice(0,6))} placeholder="000000"/>
       <button className="run" disabled={authBusy||authOtp.length!==6} type="button" onClick={verifySignupOtp}>{authBusy?'جارٍ التحقق...':'تأكيد الرمز والدخول'}</button>
       <button type="button" className="nexora-auth-switch" disabled={authBusy} onClick={resendSignupOtp}>إعادة إرسال الرمز</button>
       <button type="button" className="nexora-auth-switch" onClick={()=>{setAuthOtpPending(false);setAuthOtp('');setAuthError('')}}>رجوع</button>
