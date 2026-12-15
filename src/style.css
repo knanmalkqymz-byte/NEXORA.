@@ -36,3 +36,5 @@
 .nexora-auth-switch{background:transparent;border:0;color:#aebcff;padding:8px}
 .nexora-auth-error{color:#ff9b9b!important;font-size:13px}
 @media(max-width:700px){.nexora-auth-card{padding:22px}.nexora-auth-logo{font-size:26px}}
+
+.monaco-editor-wrap{display:block;width:100%;padding:0;overflow:hidden;min-height:160px;background:#1e1e1e}.monaco-editor-wrap>section{height:100%}
