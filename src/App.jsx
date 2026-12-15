@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { supabase } from './supabase.js';
 import { Bot, Braces, ChevronDown, Code2, FileCode2, FileJson, FilePlus2, Folder, FolderOpen, Languages, Play, Plus, Save, Send, Settings2, Sparkles, Terminal, X, Zap, Trash2 } from 'lucide-react';
 
-const starterFiles = [];
+const starterFiles = [{id:'welcome-readme',name:'README.md',content:'# NEXORA Studio\\n\\nمرحباً بك! أنشئ ملفاتك من المستكشف، واكتب طلبك إلى NEXORA AI ليقوم بإنشاء الملفات وتعديلها داخل مساحة العمل.\\n'}];
 const STORAGE_KEY = 'nexora.workspace.v1';
 function readWorkspace(){
   try { const value = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null'); return value && typeof value === 'object' ? value : {}; }
@@ -21,8 +21,8 @@ export default function App(){
  const [theme,setTheme]=useState(savedWorkspace.theme || 'dark');
  const [fontSize,setFontSize]=useState(savedWorkspace.fontSize || 13);
  const [wordWrap,setWordWrap]=useState(savedWorkspace.wordWrap ?? true);
- const [files,setFiles]=useState(Array.isArray(savedWorkspace.files) ? savedWorkspace.files : starterFiles);
- const [activeId,setActiveId]=useState(savedWorkspace.activeId ?? null);
+ const [files,setFiles]=useState(Array.isArray(savedWorkspace.files) && savedWorkspace.files.length ? savedWorkspace.files : starterFiles);
+ const [activeId,setActiveId]=useState(savedWorkspace.activeId ?? (savedWorkspace.files?.[0]?.id || 'welcome-readme'));
  const [newName,setNewName]=useState('');
  const [showNew,setShowNew]=useState(false);
  const [term,setTerm]=useState(false);
@@ -113,10 +113,10 @@ export default function App(){
    try{
      const configuredBase=(import.meta.env.VITE_API_URL||'').trim().replace(/\/$/,'');
      const apiBase=configuredBase.endsWith('/api') ? configuredBase : configuredBase ? configuredBase+'/api' : '/api';
-     const response=await fetch(apiBase+'/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:q,code:active?.content||'',filename:active?.name||''})});
+     const response=await fetch(apiBase+'/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:q,code:active?.content||'',filename:active?.name||'',files})});
      const data=await response.json();
      if(!response.ok)throw new Error(data.error||'تعذر الاتصال بالخادم');
-     setMessages(v=>v.map(m=>m.id===id?{...m,a:data.answer}:m));
+     if(Array.isArray(data.files)){setFiles(data.files);if(data.files.length && !data.files.some(f=>f.id===activeId))setActiveId(data.files[0].id);}\n     setMessages(v=>v.map(m=>m.id===id?{...m,a:data.answer}:m));
    }catch(err){
      setMessages(v=>v.map(m=>m.id===id?{...m,a:t('تعذر الحصول على رد: ','Could not get a reply: ')+(err.message||'Network error')}:m));
    }finally{setAiLoading(false)}
@@ -130,7 +130,7 @@ export default function App(){
    <button className="ghost" onClick={()=>setPage(page==='settings'?'editor':'settings')}><Settings2 size={16}/><span className="header-label">{t('الإعدادات','Settings')}</span></button>
    <button className="ghost" onClick={()=>setLang(ar?'en':'ar')}><Languages size={16}/>{ar?'EN':'عربي'}</button>
    <button className="ghost" onClick={()=>setShowNew(true)}><FilePlus2 size={16}/><span className="header-label">{t('ملف جديد','New file')}</span></button>
-   <button className="run" onClick={()=>notify(t('تشغيل الأكواد يحتاج خادماً آمناً — غير متاح حالياً','Code execution needs a secure server — not available yet'))}><Play size={14}/>{t('تشغيل','Run')}</button>
+   <button className="run" onClick={()=>notify(t('تشغيل Node.js والطرفية الكاملة يحتاجان خادماً منفصلاً؛ زر التشغيل غير مفعّل بعد','Node.js execution and a full terminal require a separate server; Run is not enabled yet'))}><Play size={14}/>{t('تشغيل','Run')}</button>
   </header>
   <div className="layout">
    <aside className="rail"><FolderOpen/><Braces/><Code2/></aside>
@@ -147,7 +147,7 @@ export default function App(){
      <div className="settings-grid">
       <section className="settings-card"><h3>{t('المظهر','Appearance')}</h3><p>{t('اختر شكل مساحة العمل','Choose your workspace theme')}</p><div className="setting-control"><label>{t('السمة','Theme')}</label><select value={theme} onChange={e=>setTheme(e.target.value)}><option value="dark">{t('داكن','Dark')}</option><option value="light">{t('فاتح','Light')}</option></select></div><div className="setting-control"><label>{t('لغة الواجهة','Interface language')}</label><select value={lang} onChange={e=>setLang(e.target.value)}><option value="ar">العربية</option><option value="en">English</option></select></div></section>
       <section className="settings-card"><h3>{t('المحرر','Editor')}</h3><p>{t('تحكم بطريقة عرض وكتابة الكود','Control how code is displayed and edited')}</p><div className="setting-control"><label>{t('حجم الخط','Font size')} · {fontSize}px</label><input type="range" min="11" max="22" value={fontSize} onChange={e=>setFontSize(Number(e.target.value))}/></div><div className="setting-control"><label>{t('التفاف الأسطر','Word wrap')}</label><input type="checkbox" checked={wordWrap} onChange={e=>setWordWrap(e.target.checked)}/></div></section>
-      <section className="settings-card"><h3>{t('مساعد الذكاء الاصطناعي','AI assistant')}</h3><p>{t('اربط مزود AI لاحقاً من الخادم الآمن. لا تضع مفاتيح API في المتصفح.','Connect an AI provider later through a secure backend. Never put API keys in the browser.')}</p><div className="setting-status"><Sparkles size={16}/>{t('بانتظار ربط خدمة AI','AI service not connected')}</div></section>
+      <section className="settings-card"><h3>{t('مساعد الذكاء الاصطناعي','AI assistant')}</h3><p>{t('يمكن للمساعد قراءة وإنشاء وتعديل ملفات مساحة العمل. لا تضع مفاتيح API في المحادثة.','The assistant can read, create, and edit workspace files. Never paste API keys into chat.')}</p><div className="setting-status"><Sparkles size={16}/>{t('مساعد AI متصل عبر خادم Cloudflare عند توفر المفتاح','AI assistant uses the Cloudflare backend when the key is configured')}</div></section>
       <section className="settings-card"><h3>{t('الحساب وتسجيل الدخول','Account & sign-in')}</h3><p>{t('تسجيل Google وApple وGitHub يحتاج إعداد مزود هوية وخادم مصادقة.','Google, Apple and GitHub sign-in require an identity provider and authentication backend.')}</p><div className="setting-status">{t('تسجيل الدخول غير مفعّل حالياً','Sign-in is not enabled yet')}</div></section>
      </div><div className="settings-note">{t('بعض الخيارات تحفظ داخل جلسة المتصفح فقط في هذه النسخة.','Some preferences are kept only for this browser session in this version.')}</div>
     </section>
@@ -162,7 +162,7 @@ export default function App(){
     <div className="crumb">{active ? active.name.split('/').join('　›　') : t('ابدأ بإنشاء ملف جديد','Create a file to get started')}<span>{active?languageFor(active.name):'NEXORA'}</span></div>
     {active ? <div className="editor"><div className="numbers">{Array.from({length:lineCount},(_,i)=><div key={i}>{i+1}</div>)}</div><textarea style={{fontSize:fontSize+'px',whiteSpace:wordWrap?'pre-wrap':'pre'}} spellCheck="false" value={active.content} onChange={e=>updateCode(e.target.value)} aria-label="Code editor" autoCapitalize="off" autoCorrect="off" /></div> :
       <div className="blank-state"><div className="blank-icon"><Braces size={30}/></div><h2>{t('مساحة عملك جاهزة','Your workspace is ready')}</h2><p>{t('ابدأ بإنشاء ملف JavaScript أو JSON أو أي ملف تحتاجه.','Create a JavaScript, JSON, or any file you need to begin.')}</p><button className="run" onClick={()=>setShowNew(true)}><Plus size={15}/>{t('إنشاء أول ملف','Create your first file')}</button></div>}
-    {term&&<section className="terminal"><div className="terminal-title">{t('الطرفية','TERMINAL')}<button className="small" onClick={()=>setTerm(false)}><X size={14}/></button></div><p><b>nexora</b> ~/project $ {t('جاهز للعمل','Ready')}</p><small>{t('الطرفية تفاعلية لاحقاً بعد تجهيز الخادم.','Terminal commands will be enabled after the server is configured.')}</small></section>}
+    {term&&<section className="terminal"><div className="terminal-title">{t('الطرفية','TERMINAL')}<button className="small" onClick={()=>setTerm(false)}><X size={14}/></button></div><p><b>nexora</b> ~/project $ {t('جاهز للعمل','Ready')}</p><small>{t('هذه نافذة طرفية للعرض فقط حالياً؛ تنفيذ أوامر النظام يحتاج خادماً معزولاً منفصلاً.','Display-only terminal for now; real shell commands require a separate isolated execution server.')}</small></section>}
     <footer>{active?languageFor(active.name):'NEXORA'}<span>UTF-8</span><span>{saveState==='saved'?t('تم الحفظ','Saved'):t('تعذر الحفظ','Save error')}</span><span> {files.length} {t('ملفات','files')} </span></footer>
    </main>
    <aside className="assistant">
