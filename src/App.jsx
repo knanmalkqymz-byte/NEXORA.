@@ -208,7 +208,8 @@ export default function App(){
    if(authMode==='signup'){
     const result=await supabase.auth.signUp({
       email: authEmail.trim().toLowerCase(),
-      password: authPassword
+      password: authPassword,
+      options: { emailRedirectTo: 'https://nexora-102.pages.dev/' }
     });
     if(result.error) throw result.error;
     if(result.data?.session){
@@ -217,7 +218,7 @@ export default function App(){
     }
     setAuthOtpPending(true);
     setAuthOtp('');
-    setAuthError('أرسلنا رمز التحقق إلى بريدك الإلكتروني. أدخله لإكمال إنشاء الحساب.');
+    setAuthError('أرسلنا رسالة تأكيد إلى بريدك. إذا وصلتك رسالة برقم، أدخله هنا؛ وإذا وصلتك رسالة برابط، افتح رابط التأكيد لإكمال التسجيل.');
    } else {
     const result=await supabase.auth.signInWithPassword({
       email: authEmail.trim().toLowerCase(),
@@ -240,7 +241,7 @@ export default function App(){
     const {error}=await supabase.auth.verifyOtp({
       email:authEmail.trim().toLowerCase(),
       token,
-      type:'signup'
+      type:'email'
     });
     if(error)throw error;
     setAuthOtpPending(false);
@@ -254,9 +255,13 @@ export default function App(){
   if(!supabase)return;
   setAuthBusy(true);setAuthError('');
   try{
-    const {error}=await supabase.auth.resend({type:'signup',email:authEmail.trim().toLowerCase()});
+    const {error}=await supabase.auth.resend({
+      type:'signup',
+      email:authEmail.trim().toLowerCase(),
+      options:{emailRedirectTo:'https://nexora-102.pages.dev/'}
+    });
     if(error)throw error;
-    setAuthError('تم إرسال رمز تحقق جديد إلى بريدك.');
+    setAuthError('تمت إعادة إرسال رسالة تأكيد البريد. تحقق من الوارد والرسائل غير المرغوب فيها.');
   }catch(err){setAuthError(err?.message||'تعذر إعادة إرسال الرمز.');}
   finally{setAuthBusy(false);}
  }
@@ -481,7 +486,10 @@ async function signOut(){if(supabase)await supabase.auth.signOut();setUser(null)
       <input type="password" required minLength={6} value={authPassword} onChange={e=>setAuthPassword(e.target.value)} placeholder="كلمة المرور" autoComplete={authMode==='signup'?'new-password':'current-password'}/>
       <button className="run" disabled={authBusy} type="submit">{authBusy?'...':authMode==='signup'?'إنشاء الحساب':'تسجيل الدخول'}</button>
       {authMode==='signin'&&<button type="button" className="nexora-auth-switch" disabled={resetBusy||authBusy} onClick={()=>{setResetMode(true);setResetEmailSent(false);setAuthError('')}}>نسيت كلمة المرور؟ إعادة تعيين كلمة المرور</button>}
-      {authMode==='signup'&&<p className="nexora-auth-note">سيُطلب تأكيد البريد الإلكتروني عند إنشاء حساب جديد.</p>}
+      {authMode==='signup'&&<>
+       <p className="nexora-auth-note">لن تدخل مساحة العمل حتى يتم تأكيد البريد الإلكتروني.</p>
+       <button type="button" className="nexora-auth-switch" disabled={authBusy} onClick={resendSignupOtp}>إعادة إرسال رسالة تأكيد البريد</button>
+      </>}
       <button type="button" className="nexora-auth-switch" onClick={()=>{setAuthMode(authMode==='signup'?'signin':'signup');setResetMode(false);setAuthError('')}}>{authMode==='signup'?'لديك حساب؟ تسجيل الدخول':'ليس لديك حساب؟ إنشاء حساب'}</button>
      </>}
      {authError&&!resetEmailSent&&<p className="nexora-auth-error">{authError}</p>}
