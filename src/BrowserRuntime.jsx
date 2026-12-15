@@ -119,7 +119,7 @@ const BrowserRuntime = forwardRef(function BrowserRuntime({ files = [], folders 
     setCommand('');
     try {
       const shell = await ensureShell();
-      log('$ ' + text);
+      // jsh echoes the command through its terminal output; do not print it a second time.
       await writeShellInput(shell, text + '\n');
     } catch (error) {
       setStatus('error');
@@ -142,7 +142,7 @@ const BrowserRuntime = forwardRef(function BrowserRuntime({ files = [], folders 
         return;
       }
       await syncFiles(containerRef.current);
-      log('$ ' + target);
+      // Let the interactive shell echo the command once, just like a normal VS Code terminal.
       await writeShellInput(shell, target + '\n');
     } catch (error) {
       setStatus('error');
@@ -150,14 +150,22 @@ const BrowserRuntime = forwardRef(function BrowserRuntime({ files = [], folders 
     }
   }
 
-  async function stop() {
+  async function interrupt() {
     const shell = shellRef.current;
-    if (shell) {
-      try { shell.kill(); } catch {}
-      shellRef.current = null;
+    if (!shell) {
+      log('لا توجد عملية قيد التشغيل لإيقافها.');
+      return;
     }
-    setStatus('stopped');
-    log('تم إيقاف جلسة الطرفية.');
+    try {
+      // Send ETX (Ctrl+C) to the interactive terminal without killing the shell.
+      await writeShellInput(shell, '\\x03');
+    } catch (error) {
+      log('تعذر إرسال Ctrl+C: ' + (error?.message || String(error)));
+    }
+  }
+
+  async function stop() {
+    await interrupt();
   }
 
   useEffect(() => {
@@ -193,13 +201,26 @@ const BrowserRuntime = forwardRef(function BrowserRuntime({ files = [], folders 
     </div>
     <div className="browser-runtime-actions">
       <button className="run" onClick={run}><Play size={13}/> تشغيل المشروع</button>
-      <button className="runtime-stop" onClick={stop} disabled={!shellRef.current}><Square size={12}/> إيقاف</button>
+      <button className="runtime-stop" onClick={stop} disabled={!shellRef.current} title="إرسال Ctrl+C لإيقاف الأمر الجاري"><Square size={12}/> Ctrl+C</button>
       <button className="runtime-clear" onClick={() => setLogs([])}><Trash2 size={12}/> مسح</button>
     </div>
     <pre className="browser-runtime-logs" ref={logRef}>{logs.join('')}</pre>
     <form className="terminal-command-form" onSubmit={e => { e.preventDefault(); sendCommand(); }}>
-      <span className="terminal-prompt">›</span>
-      <input value={command} onChange={e => setCommand(e.target.value)} placeholder="اكتب أمراً مثل npm install discord.js" autoCapitalize="off" autoCorrect="off" spellCheck="false"/>
+      <span className="terminal-prompt">$</span>
+      <input
+        value={command}
+        onChange={e => setCommand(e.target.value)}
+        onKeyDown={e => {
+          if (e.ctrlKey && e.key.toLowerCase() === 'c' && !command.trim()) {
+            e.preventDefault();
+            interrupt();
+          }
+        }}
+        placeholder="اكتب أمراً مثل node index.js أو npm install"
+        autoCapitalize="off"
+        autoCorrect="off"
+        spellCheck="false"
+      />
       <button type="submit" aria-label="تنفيذ الأمر" disabled={!command.trim()}><CornerDownLeft size={16}/></button>
     </form>
     <small className="browser-runtime-note">يدعم أوامر Node.js وnpm وnpx وعمليات الملفات داخل بيئة المتصفح. إغلاق الصفحة ينهي الجلسة، وقد لا تعمل كل مكتبات الخوادم أو اتصالات Discord داخل المتصفح.</small>
