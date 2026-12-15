@@ -21,6 +21,7 @@ export default function App(){
  const [term,setTerm]=useState(false);
  const [question,setQuestion]=useState('');
  const [messages,setMessages]=useState([]);
+ const [aiLoading,setAiLoading]=useState(false);
  const [notice,setNotice]=useState('');
  const [showFiles,setShowFiles]=useState(false);
  const ar=lang==='ar',t=(a,b)=>ar?a:b;
@@ -43,9 +44,19 @@ export default function App(){
    a.href=url;a.download=active.name.split('/').pop();a.click();URL.revokeObjectURL(url);
    notify(t('تم تنزيل '+active.name,'Downloaded '+active.name));
  }
- function ask(e){
-   e.preventDefault();const q=question.trim();if(!q)return;
-   setMessages(v=>[...v,{id:Date.now(),q}]);setQuestion('');
+ async function ask(e){
+   e.preventDefault();const q=question.trim();if(!q || aiLoading)return;
+   const id=Date.now();
+   setMessages(v=>[...v,{id,q,a:t('جارٍ التفكير...','Thinking...')}]);setQuestion('');setAiLoading(true);
+   try{
+     const apiBase=(import.meta.env.VITE_API_URL||'').replace(/\\/$/,'');
+     const response=await fetch(apiBase+'/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:q,code:active?.content||'',filename:active?.name||''})});
+     const data=await response.json();
+     if(!response.ok)throw new Error(data.error||'تعذر الاتصال بالخادم');
+     setMessages(v=>v.map(m=>m.id===id?{...m,a:data.answer}:m));
+   }catch(err){
+     setMessages(v=>v.map(m=>m.id===id?{...m,a:t('تعذر الحصول على رد: ','Could not get a reply: ')+(err.message||'Network error')}:m));
+   }finally{setAiLoading(false)}
  }
  return <div className={'app '+(theme==='light'?'light-theme':'')} dir={ar?'rtl':'ltr'}>
   <header>
@@ -95,8 +106,8 @@ export default function App(){
     <div className="aihead"><span className="ai-logo"><Sparkles size={17}/></span><div><b>NEXORA AI</b><small>{t('مساعد البرمجة','Coding assistant')}</small></div><label>BETA</label></div>
     <div className="welcome"><span className="orb"><Bot size={25}/></span><h3>{t('مساعدك البرمجي','Your coding assistant')}</h3><p>{t('اكتب سؤالك هنا. واجهة المحادثة جاهزة، لكن الذكاء الاصطناعي يحتاج ربط خدمة خلفية قبل أن يجيب.','Type your question here. Chat input is ready, but AI needs a backend connection before it can answer.')}</p></div>
     <div className="prompts">{[t('اشرح لي JavaScript','Explain JavaScript'),t('ساعدني في بناء بوت Discord','Help build a Discord bot'),t('اكتشف أخطاء الكود','Find code errors')].map(x=><button key={x} onClick={()=>setQuestion(x)}><Sparkles size={14}/>{x}</button>)}</div>
-    <div className="messages">{messages.map(m=><article key={m.id}><b>{m.q}</b><p>{t('وصل سؤالك. اربط NEXORA AI بخادم ومفتاح API آمن لتفعيل الردود الذكية.','Your message was received. Connect NEXORA AI to a backend and secure API key to enable AI replies.')}</p></article>)}</div>
-    <form onSubmit={ask}><textarea rows="2" value={question} onChange={e=>setQuestion(e.target.value)} placeholder={t('اكتب سؤالك هنا...','Ask anything...')} aria-label="Message NEXORA AI"/><button type="submit" aria-label="Send" disabled={!question.trim()}><Send size={15}/></button></form>
+    <div className="messages">{messages.map(m=><article key={m.id}><b>{m.q}</b><p style={{whiteSpace:'pre-wrap'}}>{m.a}</p></article>)}</div>
+    <form onSubmit={ask}><textarea rows="2" value={question} onChange={e=>setQuestion(e.target.value)} placeholder={t('اكتب سؤالك هنا...','Ask anything...')} aria-label="Message NEXORA AI"/><button type="submit" aria-label="Send" disabled={!question.trim()||aiLoading}><Send size={15}/></button></form>
     <small className="warning">{t('لا تكتب توكنات أو كلمات مرور هنا.','Never enter tokens or passwords here.')}</small>
    </aside>
   </div>
