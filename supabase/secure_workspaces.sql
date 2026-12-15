@@ -1,11 +1,18 @@
--- NEXORA workspace isolation: run this in Supabase SQL Editor.
--- This replaces existing policies on this table so no older permissive policy remains.
+-- NEXORA workspace persistence and per-user isolation.
+-- Run this entire script once in Supabase SQL Editor.
+
+CREATE TABLE IF NOT EXISTS public.nexora_workspaces (
+  user_id uuid PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
+  workspace jsonb NOT NULL DEFAULT '{}'::jsonb,
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+ALTER TABLE public.nexora_workspaces ENABLE ROW LEVEL SECURITY;
+
+-- Remove older policies so only the owner-scoped policies below remain.
 DO $$
 DECLARE p record;
 BEGIN
-  IF to_regclass('public.nexora_workspaces') IS NULL THEN
-    RAISE EXCEPTION 'public.nexora_workspaces does not exist';
-  END IF;
   FOR p IN
     SELECT policyname FROM pg_policies
     WHERE schemaname = 'public' AND tablename = 'nexora_workspaces'
@@ -14,7 +21,6 @@ BEGIN
   END LOOP;
 END $$;
 
-ALTER TABLE public.nexora_workspaces ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE public.nexora_workspaces FROM anon, authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.nexora_workspaces TO authenticated;
 
