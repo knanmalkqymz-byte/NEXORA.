@@ -251,17 +251,14 @@ const BrowserRuntime = forwardRef(function BrowserRuntime({ files = [], folders 
       const text = value.trim();
       if (!text) return;
       setCommand('');
-      log('\r
-$ ' + text + '\r
-');
+      log('\\r\\n$ ' + text + '\\r\\n');
       setStatus('starting');
       try {
         await desktopBridge.runCommand({ command: text, files: latestFilesRef.current, folders: latestFoldersRef.current });
         setStatus('running');
       } catch (error) {
         setStatus('error');
-        log('[خطأ] ' + (error?.message || String(error)) + '\r
-');
+        log('[خطأ] ' + (error?.message || String(error)) + '\\r\\n');
       }
       return;
     }
@@ -282,16 +279,13 @@ $ ' + text + '\r
   async function run() {
     if (desktopBridge?.isDesktop) {
       setStatus('starting');
-      log('\r
-[تشغيل المشروع محلياً على Windows...]\r
-');
+      log('\\r\\n[تشغيل المشروع محلياً على Windows...]\\r\\n');
       try {
         await desktopBridge.runProject({ files: latestFilesRef.current, folders: latestFoldersRef.current });
         setStatus('running');
       } catch (error) {
         setStatus('error');
-        log('[خطأ] ' + (error?.message || String(error)) + '\r
-');
+        log('[خطأ] ' + (error?.message || String(error)) + '\\r\\n');
       }
       return;
     }
