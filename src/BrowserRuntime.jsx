@@ -75,7 +75,9 @@ const BrowserRuntime = forwardRef(function BrowserRuntime({ files = [], folders 
   }
 
   async function refreshWorkspaceFromRuntime(container) {
-    const root = (container.workdir || '/').replace(/\/+$/, '') || '/';
+    // WebContainer's filesystem resolves relative paths from the project working directory.
+    // Passing container.workdir here prefixes the workdir twice (e.g. /home/project/home/project).
+    const root = '.';
     const nextFiles = [];
     const nextFolders = [];
     const ignoredDirectories = new Set(['node_modules', '.git', '.npm', '.cache']);
@@ -93,7 +95,7 @@ const BrowserRuntime = forwardRef(function BrowserRuntime({ files = [], folders 
         const name = typeof entry.name === 'string' ? entry.name : new TextDecoder().decode(entry.name);
         if (!name || name === '.' || name === '..') continue;
         const relativePath = relative ? relative + '/' + name : name;
-        const fullPath = (directory === '/' ? '' : directory) + '/' + name;
+        const fullPath = directory === '.' ? name : directory + '/' + name;
 
         if (entry.isDirectory()) {
           if (ignoredDirectories.has(name)) continue;
@@ -140,7 +142,8 @@ const BrowserRuntime = forwardRef(function BrowserRuntime({ files = [], folders 
   function watchRuntimeWorkspace(container) {
     try {
       watcherRef.current?.close();
-      const root = (container.workdir || '/').replace(/\/+$/, '') || '/';
+      // Watch from the current project directory using a relative path.
+      const root = '.';
       watcherRef.current = container.fs.watch(root, { recursive: true }, () => {
         scheduleWorkspaceRefresh(container);
       });
