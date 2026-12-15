@@ -33,11 +33,10 @@ function toTree(files, folders = []) {
     }
     cursor[parts[parts.length - 1]] = { file: { contents: String(item.content ?? '') } };
   }
-  if (!tree['package.json']) tree['package.json'] = { file: { contents: JSON.stringify({ name: 'nexora-project', version: '1.0.0', type: 'module' }, null, 2) } };
   return tree;
 }
 
-const BrowserRuntime = forwardRef(function BrowserRuntime({ files = [], folders = [] }, ref) {
+const BrowserRuntime = forwardRef(function BrowserRuntime({ files = [], folders = [], onWorkspaceChange }, ref) {
   const [status, setStatus] = useState('idle');
   const [logs, setLogs] = useState(['NEXORA Terminal جاهز. اكتب أمراً للبدء.']);
   const [command, setCommand] = useState('');
@@ -46,6 +45,10 @@ const BrowserRuntime = forwardRef(function BrowserRuntime({ files = [], folders 
   const mountedRef = useRef(true);
   const bootingRef = useRef(false);
   const logRef = useRef(null);
+  const watcherRef = useRef(null);
+  const refreshTimerRef = useRef(null);
+  const onWorkspaceChangeRef = useRef(onWorkspaceChange);
+  onWorkspaceChangeRef.current = onWorkspaceChange;
 
   const log = (line) => {
     if (!mountedRef.current) return;
@@ -69,8 +72,73 @@ const BrowserRuntime = forwardRef(function BrowserRuntime({ files = [], folders 
       if (!file.name || file.name.split('/').some(part => !part || part === '.' || part === '..')) continue;
       await container.fs.writeFile(file.name, String(file.content ?? ''));
     }
-    if (!(currentFiles || []).some(file => file.name === 'package.json')) {
-      await container.fs.writeFile('package.json', JSON.stringify({ name: 'nexora-project', version: '1.0.0', type: 'module' }, null, 2));
+  }
+
+  async function refreshWorkspaceFromRuntime(container) {
+    const root = (container.workdir || '/').replace(/\\/$/, '') || '/';
+    const nextFiles = [];
+    const nextFolders = [];
+    const ignoredDirectories = new Set(['node_modules', '.git', '.npm', '.cache']);
+    const maxTextFileBytes = 2 * 1024 * 1024;
+
+    async function walk(directory, relative = '') {
+      let entries;
+      try {
+        entries = await container.fs.readdir(directory, { withFileTypes: true });
+      } catch {
+        return;
+      }
+
+      for (const entry of entries) {
+        const name = typeof entry.name === 'string' ? entry.name : new TextDecoder().decode(entry.name);
+        if (!name || name === '.' || name === '..') continue;
+        const relativePath = relative ? relative + '/' + name : name;
+        const fullPath = (directory === '/' ? '' : directory) + '/' + name;
+
+        if (entry.isDirectory()) {
+          if (ignoredDirectories.has(name)) continue;
+          nextFolders.push(relativePath);
+          await walk(fullPath, relativePath);
+        } else if (entry.isFile()) {
+          try {
+            const bytes = await container.fs.readFile(fullPath);
+            if (bytes.byteLength > maxTextFileBytes || bytes.includes(0)) continue;
+            const textContent = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+            nextFiles.push({
+              id: 'runtime-' + encodeURIComponent(relativePath),
+              name: relativePath,
+              content: textContent
+            });
+          } catch {
+            // Ignore binary files and files that are temporarily unavailable while being written.
+          }
+        }
+      }
+    }
+
+    await walk(root);
+    if (mountedRef.current) onWorkspaceChangeRef.current?.(nextFiles, nextFolders);
+  }
+
+  function scheduleWorkspaceRefresh(container) {
+    if (refreshTimerRef.current) window.clearTimeout(refreshTimerRef.current);
+    refreshTimerRef.current = window.setTimeout(() => {
+      refreshWorkspaceFromRuntime(container).catch(error => {
+        log('تعذرت مزامنة ملفات الطرفية: ' + (error?.message || String(error)));
+      });
+    }, 180);
+  }
+
+  function watchRuntimeWorkspace(container) {
+    try {
+      watcherRef.current?.close();
+      const root = (container.workdir || '/').replace(/\\/$/, '') || '/';
+      watcherRef.current = container.fs.watch(root, { recursive: true }, () => {
+        scheduleWorkspaceRefresh(container);
+      });
+      scheduleWorkspaceRefresh(container);
+    } catch (error) {
+      log('تعذر تفعيل مراقبة ملفات الطرفية: ' + (error?.message || String(error)));
     }
   }
 
@@ -88,6 +156,7 @@ const BrowserRuntime = forwardRef(function BrowserRuntime({ files = [], folders 
       const container = await getContainer();
       containerRef.current = container;
       await container.mount(toTree(files, folders));
+      watchRuntimeWorkspace(container);
       const shell = await container.spawn('jsh', { terminal: { cols: 100, rows: 24 } });
       shellRef.current = shell;
       shell.output.pipeTo(new WritableStream({ write(data) { log(data); } })).catch(() => {});
@@ -189,6 +258,10 @@ const BrowserRuntime = forwardRef(function BrowserRuntime({ files = [], folders 
     return () => {
       mountedRef.current = false;
       window.removeEventListener('pagehide', handlePageHide);
+      if (refreshTimerRef.current) window.clearTimeout(refreshTimerRef.current);
+      refreshTimerRef.current = null;
+      try { watcherRef.current?.close(); } catch {}
+      watcherRef.current = null;
       try { shellRef.current?.kill(); } catch {}
       shellRef.current = null;
     };
