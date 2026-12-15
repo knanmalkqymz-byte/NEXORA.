@@ -15,8 +15,9 @@ export async function onRequestPost({ request, env }) {
   const contentLength = Number(request.headers.get('Content-Length') || 0);
   if (contentLength > 500000) return Response.json({ error: 'حجم الطلب أكبر من المسموح.' }, { status: 413 });
   const authorization = request.headers.get('Authorization') || '';
-  const accessToken = authorization.match(/^Bearer\\s+(.+)$/i)?.[1];
-  const supabaseUrl = (env.SUPABASE_URL || env.VITE_SUPABASE_URL || '').replace(/\\/+$/, '');
+  const accessToken = authorization.toLowerCase().startsWith('bearer ') ? authorization.slice(7).trim() : '';
+  let supabaseUrl = env.SUPABASE_URL || env.VITE_SUPABASE_URL || '';
+  while (supabaseUrl.endsWith('/')) supabaseUrl = supabaseUrl.slice(0, -1);
   const supabaseAnonKey = env.SUPABASE_ANON_KEY || env.VITE_SUPABASE_ANON_KEY;
   if (!supabaseUrl || !supabaseAnonKey) {
     return Response.json({ error: 'خدمة التحقق من الحساب غير مهيأة على الخادم.' }, { status: 503 });
