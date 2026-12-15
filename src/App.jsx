@@ -5,6 +5,8 @@ import { Bot, Braces, ChevronDown, Code2, FileCode2, FileJson, FilePlus2, Folder
 
 const starterFiles = [{id:'welcome-readme',name:'README.md',content:'# NEXORA Studio\\n\\nمرحباً بك! أنشئ ملفاتك من المستكشف، واكتب طلبك إلى NEXORA AI ليقوم بإنشاء الملفات وتعديلها داخل مساحة العمل.\\n'}];
 const STORAGE_KEY = 'nexora.workspace.v1';
+const SERVER_STORAGE_KEY = 'nexora.server.url.v1';
+function readServerUrl(){ try { return localStorage.getItem(SERVER_STORAGE_KEY) || 'http://localhost:3000'; } catch { return 'http://localhost:3000'; } }
 function readWorkspace(){
   try { const value = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null'); return value && typeof value === 'object' ? value : {}; }
   catch { return {}; }
@@ -36,6 +38,10 @@ export default function App(){
  const [user,setUser]=useState(null);
  const [authReady,setAuthReady]=useState(false);
  const [cloudReady,setCloudReady]=useState(false);
+ const [serverUrl,setServerUrl]=useState(readServerUrl);
+ const [serverStatus,setServerStatus]=useState('idle');
+ const [serverInfo,setServerInfo]=useState('');
+ const [serverBusy,setServerBusy]=useState(false);
  const [authMode,setAuthMode]=useState('signin');
  const [authEmail,setAuthEmail]=useState('');
  const [authPassword,setAuthPassword]=useState('');
@@ -95,6 +101,7 @@ export default function App(){
    });
    return ()=>{alive=false;subscription.unsubscribe();};
  },[]);
+ useEffect(()=>{try{localStorage.setItem(SERVER_STORAGE_KEY,serverUrl.trim());}catch{}},[serverUrl]);
  useEffect(()=>{
    const workspace={files,activeId,messages,lang,theme,fontSize,wordWrap};
    try{localStorage.setItem(STORAGE_KEY,JSON.stringify(workspace));setSaveState('saved');}catch{setSaveState('error');}
@@ -128,6 +135,20 @@ export default function App(){
  const active=files.find(f=>f.id===activeId)||null;
  const lineCount=active ? Math.max(1,active.content.split('\n').length) : 0;
  function notify(msg){setNotice(msg);window.setTimeout(()=>setNotice(''),2600)}
+ async function checkServer(){
+   const base=serverUrl.trim().replace(/\/$/,'');
+   if(!/^https?:\/\//i.test(base)){setServerStatus('offline');setServerInfo('أدخل رابطاً يبدأ بـ http:// أو https://');return;}
+   setServerBusy(true);setServerStatus('checking');setServerInfo('جارٍ الاتصال بالخادم...');
+   const controller=new AbortController();const timeout=window.setTimeout(()=>controller.abort(),7000);
+   try{
+     const response=await fetch(base+'/api/health',{method:'GET',cache:'no-store',signal:controller.signal});
+     const data=await response.json().catch(()=>({}));
+     if(!response.ok||data.online!==true)throw new Error(data.error||'استجابة الخادم غير صحيحة');
+     setServerStatus('online');setServerInfo('متصل — '+(data.name||'NEXORA SERVER'));
+   }catch(err){
+     setServerStatus('offline');setServerInfo(err.name==='AbortError'?'انتهت مهلة الاتصال. تأكد أن الخادم يعمل.':(err.message==='Failed to fetch'?'تعذر الوصول. شغّل الخادم وتحقق من CORS والرابط.':err.message||'تعذر الاتصال بالخادم.'));
+   }finally{window.clearTimeout(timeout);setServerBusy(false);}
+ }
  function createFile(e){
    e?.preventDefault();
    const name=newName.trim().replace(/^\/+|\/+$/g,'');
@@ -169,7 +190,7 @@ export default function App(){
    <button className="ghost" onClick={()=>setPage(page==='settings'?'editor':'settings')}><Settings2 size={16}/><span className="header-label">{t('الإعدادات','Settings')}</span></button>
    <button className="ghost" onClick={()=>setLang(ar?'en':'ar')}><Languages size={16}/>{ar?'EN':'عربي'}</button>
    <button className="ghost" onClick={()=>setShowNew(true)}><FilePlus2 size={16}/><span className="header-label">{t('ملف جديد','New file')}</span></button>
-   <button className="run" onClick={()=>notify(t('تشغيل Node.js والطرفية الكاملة يحتاجان خادماً منفصلاً؛ زر التشغيل غير مفعّل بعد','Node.js execution and a full terminal require a separate server; Run is not enabled yet'))}><Play size={14}/>{t('تشغيل','Run')}</button>
+   <button className="run" onClick={checkServer} disabled={serverBusy}><Play size={14}/>{t('اختبار الخادم','Test server')}</button>
   </header>
   <div className="layout">
    <aside className="rail"><FolderOpen/><Braces/><Code2/></aside>
@@ -186,7 +207,7 @@ export default function App(){
      <div className="settings-grid">
       <section className="settings-card"><h3>{t('المظهر','Appearance')}</h3><p>{t('اختر شكل مساحة العمل','Choose your workspace theme')}</p><div className="setting-control"><label>{t('السمة','Theme')}</label><select value={theme} onChange={e=>setTheme(e.target.value)}><option value="dark">{t('داكن','Dark')}</option><option value="light">{t('فاتح','Light')}</option></select></div><div className="setting-control"><label>{t('لغة الواجهة','Interface language')}</label><select value={lang} onChange={e=>setLang(e.target.value)}><option value="ar">العربية</option><option value="en">English</option></select></div></section>
       <section className="settings-card"><h3>{t('المحرر','Editor')}</h3><p>{t('تحكم بطريقة عرض وكتابة الكود','Control how code is displayed and edited')}</p><div className="setting-control"><label>{t('حجم الخط','Font size')} · {fontSize}px</label><input type="range" min="11" max="22" value={fontSize} onChange={e=>setFontSize(Number(e.target.value))}/></div><div className="setting-control"><label>{t('التفاف الأسطر','Word wrap')}</label><input type="checkbox" checked={wordWrap} onChange={e=>setWordWrap(e.target.checked)}/></div></section>
-      <section className="settings-card"><h3>{t('مساعد الذكاء الاصطناعي','AI assistant')}</h3><p>{t('يمكن للمساعد قراءة وإنشاء وتعديل ملفات مساحة العمل. لا تضع مفاتيح API في المحادثة.','The assistant can read, create, and edit workspace files. Never paste API keys into chat.')}</p><div className="setting-status"><Sparkles size={16}/>{t('مساعد AI متصل عبر خادم Cloudflare عند توفر المفتاح','AI assistant uses the Cloudflare backend when the key is configured')}</div></section>
+      <section className="settings-card"><h3>{t('خادم الاستضافة','Hosting server')}</h3><p>{t('اربط واجهة NEXORA بخادم Node.js الذي يعمل على جهازك أو على استضافة سحابية.','Connect NEXORA to your Node.js server running locally or in the cloud.')}</p><div className="server-setting"><label>{t('عنوان الخادم','Server URL')}</label><input value={serverUrl} onChange={e=>{setServerUrl(e.target.value);setServerStatus('idle');setServerInfo('');}} placeholder="http://localhost:3000" dir="ltr"/><button className="run" type="button" onClick={checkServer} disabled={serverBusy}>{serverBusy?t('جارٍ الفحص...','Checking...'):t('اختبار الاتصال','Test connection')}</button><div className={'setting-status server-status '+serverStatus}>{serverStatus==='online'?'● ':serverStatus==='checking'?'◌ ':serverStatus==='offline'?'● ':'○ '}{serverInfo||t('لم يتم اختبار الاتصال بعد','Connection has not been tested yet')}</div></div></section>
       <section className="settings-card"><h3>{t('الحساب وتسجيل الدخول','Account & sign-in')}</h3><p>{t('تسجيل Google وApple وGitHub يحتاج إعداد مزود هوية وخادم مصادقة.','Google, Apple and GitHub sign-in require an identity provider and authentication backend.')}</p><div className="setting-status">{t('تسجيل الدخول غير مفعّل حالياً','Sign-in is not enabled yet')}</div></section>
      </div><div className="settings-note">{t('بعض الخيارات تحفظ داخل جلسة المتصفح فقط في هذه النسخة.','Some preferences are kept only for this browser session in this version.')}</div>
     </section>
@@ -201,16 +222,26 @@ export default function App(){
     <div className="crumb">{active ? active.name.split('/').join('　›　') : t('ابدأ بإنشاء ملف جديد','Create a file to get started')}<span>{active?languageFor(active.name):'NEXORA'}</span></div>
     {active ? <div className="editor monaco-editor-wrap"><Editor height="100%" language={monacoLanguage(active.name)} theme={theme==='light'?'light':'vs-dark'} value={active.content} onChange={value=>updateCode(value ?? '')} options={{fontSize, minimap:{enabled:true}, wordWrap:wordWrap?'on':'off', automaticLayout:true, tabSize:2, scrollBeyondLastLine:false, padding:{top:12}, fontFamily:"'IBM Plex Mono', monospace", smoothScrolling:true, cursorBlinking:'smooth', renderLineHighlight:'all'}} /></div> :
       <div className="blank-state"><div className="blank-icon"><Braces size={30}/></div><h2>{t('مساحة عملك جاهزة','Your workspace is ready')}</h2><p>{t('ابدأ بإنشاء ملف JavaScript أو JSON أو أي ملف تحتاجه.','Create a JavaScript, JSON, or any file you need to begin.')}</p><button className="run" onClick={()=>setShowNew(true)}><Plus size={15}/>{t('إنشاء أول ملف','Create your first file')}</button></div>}
-    {term&&<section className="terminal"><div className="terminal-title">{t('الطرفية','TERMINAL')}<button className="small" onClick={()=>setTerm(false)}><X size={14}/></button></div><p><b>nexora</b> ~/project $ {t('جاهز للعمل','Ready')}</p><small>{t('هذه نافذة طرفية للعرض فقط حالياً؛ تنفيذ أوامر النظام يحتاج خادماً معزولاً منفصلاً.','Display-only terminal for now; real shell commands require a separate isolated execution server.')}</small></section>}
+    {term&&<section className="terminal"><div className="terminal-title">{t('الطرفية','TERMINAL')}<button className="small" onClick={()=>setTerm(false)}><X size={14}/></button></div><p><b>nexora</b> ~/project $ {t('جاهز للعمل','Ready')}</p><small>{t('اتصل بخادم NEXORA من اللوحة الجانبية. تنفيذ الأوامر سيُفعّل بعد تجهيز مشغّل مشاريع معزول وآمن.','Connect to NEXORA server from the side panel. Commands will be enabled after a secure isolated project runner is ready.')}</small></section>}
     <footer>{active?languageFor(active.name):'NEXORA'}<span>UTF-8</span><span>{saveState==='saved'?t('تم الحفظ','Saved'):t('تعذر الحفظ','Save error')}</span><span> {files.length} {t('ملفات','files')} </span></footer>
    </main>
    <aside className="assistant">
-    <div className="aihead"><span className="ai-logo"><Sparkles size={17}/></span><div><b>NEXORA AI</b><small>{t('مساعد البرمجة','Coding assistant')}</small></div><label>BETA</label></div>
-    <div className="welcome"><span className="orb"><Bot size={25}/></span><h3>{t('مساعدك الذكي في البرمجة','Your AI coding partner')}</h3><p>{t('أنا NEXORA AI. أساعدك في إنشاء ملفات JavaScript وJSON، كتابة بوتات Discord، إصلاح الأخطاء وتطوير مشروعك خطوة بخطوة.','I’m NEXORA AI. I can create JavaScript and JSON files, build Discord bots, debug errors, and help improve your project step by step.')}</p></div>
-    <div className="prompts">{[t('اشرح لي JavaScript','Explain JavaScript'),t('ساعدني في بناء بوت Discord','Help build a Discord bot'),t('اكتشف أخطاء الكود','Find code errors')].map(x=><button key={x} onClick={()=>setQuestion(x)}><Sparkles size={14}/>{x}</button>)}</div>
-    <div className="messages">{messages.map(m=><article key={m.id}><b>{m.q}</b><p style={{whiteSpace:'pre-wrap'}}>{m.a}</p></article>)}</div>
-    <form onSubmit={ask}><textarea rows="2" value={question} onChange={e=>setQuestion(e.target.value)} placeholder={t('اكتب سؤالك هنا...','Ask anything...')} aria-label="Message NEXORA AI"/><button type="submit" aria-label="Send" disabled={!question.trim()||aiLoading}><Send size={15}/></button></form>
-    <small className="warning">{t('لا تكتب توكنات أو كلمات مرور هنا.','Never enter tokens or passwords here.')}</small>
+    <div className="aihead"><span className="ai-logo"><Terminal size={17}/></span><div><b>NEXORA HOST</b><small>{t('إدارة خادم Node.js','Node.js server')}</small></div><label>HOST</label></div>
+    <div className="welcome"><span className="orb"><Zap size={25}/></span><h3>{t('اربط خادمك','Connect your server')}</h3><p>{t('أدخل عنوان خادم Node.js ثم اختبر الاتصال. ابدأ بـ http://localhost:3000 إذا كان الخادم يعمل على هذا الكمبيوتر.','Enter your Node.js server URL and test it. Use http://localhost:3000 when the server runs on this computer.')}</p></div>
+    <div className="host-controls">
+     <label>{t('رابط الخادم','Server URL')}</label>
+     <input value={serverUrl} onChange={e=>{setServerUrl(e.target.value);setServerStatus('idle');setServerInfo('');}} placeholder="http://localhost:3000" dir="ltr"/>
+     <button className="run" onClick={checkServer} disabled={serverBusy}><Zap size={14}/>{serverBusy?t('جارٍ الاتصال...','Connecting...'):t('اختبار الاتصال','Test connection')}</button>
+     <div className={'host-result '+serverStatus}>{serverStatus==='online'?'● ':serverStatus==='checking'?'◌ ':serverStatus==='offline'?'● ':'○ '}{serverInfo||t('بانتظار الاتصال','Waiting for connection')}</div>
+    </div>
+    <div className="host-features">
+     <b>{t('حالة الميزات','Feature status')}</b>
+     <p>✓ {t('واجهة NEXORA متصلة بالموقع','NEXORA web interface')}</p>
+     <p>{serverStatus==='online'?'✓':'○'} {t('اتصال خادم Node.js','Node.js server connection')}</p>
+     <p>○ {t('تشغيل المشاريع المعزول — قيد التجهيز','Isolated project runner — not ready yet')}</p>
+     <p>○ {t('الطرفية التفاعلية — قيد التجهيز','Interactive terminal — not ready yet')}</p>
+    </div>
+    <small className="warning">{t('عنوان localhost يعمل فقط على الجهاز الذي يشغّل الخادم. للوصول من الإنترنت نحتاج رابطاً عاماً آمناً.','localhost works only on the device running the server. Internet access requires a secure public URL.')}</small>
    </aside>
   </div>
   {showNew&&<div className="modal-backdrop" onClick={()=>setShowNew(false)}><form className="new-file-modal" onClick={e=>e.stopPropagation()} onSubmit={createFile}><button type="button" className="modal-close" onClick={()=>setShowNew(false)}><X size={17}/></button><h3>{t('إنشاء ملف جديد','Create new file')}</h3><p>{t('اكتب الاسم مع الامتداد، مثل index.js أو config.json','Enter a filename with extension, e.g. index.js or config.json')}</p><input autoFocus value={newName} onChange={e=>setNewName(e.target.value)} placeholder="index.js" /><button className="run" type="submit" disabled={!newName.trim()}><Plus size={15}/>{t('إنشاء الملف','Create file')}</button></form></div>}
