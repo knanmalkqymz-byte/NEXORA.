@@ -193,11 +193,11 @@ const BrowserRuntime = forwardRef(function BrowserRuntime({ files = [], folders 
     if (!desktopBridge?.isDesktop) return;
     log('تم اكتشاف NEXORA Desktop — التشغيل المحلي على Windows جاهز.');
     const offOutput = desktopBridge.onOutput?.(chunk => log(chunk));
-    const offExit = desktopBridge.onExit?.(info => {
+    const offFiles = desktopBridge.onFiles?.(data => {\n      if (mountedRef.current && Array.isArray(data?.files)) {\n        onWorkspaceChangeRef.current?.(data.files, Array.isArray(data.folders) ? data.folders : []);\n        log('تمت مزامنة ملفات الطرفية مع مساحة العمل.');\n      }\n    });\n    const offExit = desktopBridge.onExit?.(info => {
       if (mountedRef.current) setStatus('stopped');
       log(info?.stopped ? '\r\n[تم الإيقاف]\r\n' : '\r\n[انتهت العملية: ' + info?.code + ']\r\n');
     });
-    return () => { offOutput?.(); offExit?.(); };
+    return () => { offOutput?.(); offFiles?.(); offExit?.(); };
   }, []);
 
   async function ensureShell() {
