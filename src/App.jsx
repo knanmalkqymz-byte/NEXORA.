@@ -21,7 +21,7 @@ const iconFor = (name='') => name.endsWith('.json') ? FileJson : FileCode2;
 const monacoLanguage = (name='') => ({js:'javascript',jsx:'javascript',ts:'typescript',tsx:'typescript',json:'json',md:'markdown',html:'html',css:'css',py:'python',yml:'yaml',yaml:'yaml',xml:'xml',sql:'sql',sh:'shell'}[name.split('.').pop().toLowerCase()] || 'plaintext');
 
 export default function App(){
- const runtimeRef=useRef(null);
+ const runtimeRef=useRef({});
  const [lang,setLang]=useState(savedWorkspace.lang || 'ar');
  const [page,setPage]=useState('editor');
  const [theme,setTheme]=useState(savedWorkspace.theme || 'dark');
