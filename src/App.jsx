@@ -53,6 +53,7 @@ export default function App(){
  const [authError,setAuthError]=useState('');
  const [authBusy,setAuthBusy]=useState(false);
  const [showFiles,setShowFiles]=useState(false);
+ const [showMobileMenu,setShowMobileMenu]=useState(false);
  const ar=lang==='ar',t=(a,b)=>ar?a:b;
  useEffect(()=>{
    if(!supabase){setAuthReady(true);setCloudReady(true);return;}
@@ -208,7 +209,17 @@ export default function App(){
    <button className="ghost" onClick={()=>setLang(ar?'en':'ar')}><Languages size={16}/>{ar?'EN':'عربي'}</button>
    <button className="ghost" onClick={()=>setShowNew(true)}><FilePlus2 size={16}/><span className="header-label">{t('ملف جديد','New file')}</span></button>
    <button className="run" onClick={()=>runtimeRef.current?.[activeTerminal]?.run()}><Play size={14}/>{t('تشغيل','Run')}</button>
+   <button className="mobile-menu-trigger" onClick={()=>setShowMobileMenu(v=>!v)} aria-label={t('القائمة','Menu')}><span></span><span></span><span></span></button>
   </header>
+  {showMobileMenu&&<div className="mobile-menu-backdrop" onClick={()=>setShowMobileMenu(false)}><nav className="mobile-menu" onClick={e=>e.stopPropagation()}>
+   <div className="mobile-menu-heading"><b>{t('القائمة الرئيسية','MAIN MENU')}</b><button onClick={()=>setShowMobileMenu(false)}><X size={17}/></button></div>
+   <button onClick={()=>{setNewName('');setShowNew(true);setShowMobileMenu(false)}}><FilePlus2 size={18}/><span>{t('إنشاء ملف','New file')}</span></button>
+   <button onClick={()=>{setNewName('');setShowFolderModal(true);setShowMobileMenu(false)}}><FolderOpen size={18}/><span>{t('إنشاء مجلد','New folder')}</span></button>
+   <button onClick={()=>{addTerminal();setShowMobileMenu(false)}}><Terminal size={18}/><span>{t('Terminal جديد','New terminal')}</span></button>
+   <button onClick={()=>{setPage(page==='settings'?'editor':'settings');setShowMobileMenu(false)}}><Settings2 size={18}/><span>{t('الإعدادات','Settings')}</span></button>
+   <button onClick={()=>{setLang(ar?'en':'ar');setShowMobileMenu(false)}}><Languages size={18}/><span>{ar?'English':'العربية'}</span></button>
+   {user&&<button onClick={()=>{signOut();setShowMobileMenu(false)}}><X size={18}/><span>{t('تسجيل الخروج','Sign out')}</span></button>}
+  </nav></div>}
   <div className="layout">
    <aside className="rail"><FolderOpen/><Braces/><Code2/></aside>
    <aside className="files">
@@ -236,7 +247,12 @@ export default function App(){
      <button className="small" disabled={!active} onClick={download}><Save size={15}/></button>
      <button className="small" onClick={addTerminal} title="New terminal"><Terminal size={15}/></button>
     </div>
-    {showFiles&&<div className="mobile-file-list">{folders.map(folder=><button key={'folder-'+folder}><Folder size={14}/>{folder}</button>)}{files.map(f=><button key={f.id} onClick={()=>{setActiveId(f.id);setShowFiles(false)}}>{f.name}</button>)}<button onClick={()=>{setNewName('');setShowNew(true);setShowFiles(false)}}><Plus size={14}/>{t('ملف جديد','New file')}</button><button onClick={()=>{setNewName('');setShowFolderModal(true);setShowFiles(false)}}><FolderOpen size={14}/>{t('مجلد جديد','New folder')}</button></div>}
+    {showFiles&&<div className="mobile-file-list">
+      <div className="mobile-file-heading"><b><FolderOpen size={15}/>{t('ملفات المشروع','PROJECT FILES')}</b><button onClick={()=>{setNewName('');setShowNew(true)}}><FilePlus2 size={16}/></button><button onClick={()=>{setNewName('');setShowFolderModal(true)}}><Folder size={16}/></button><button onClick={()=>setShowFiles(false)}><X size={16}/></button></div>
+      {folders.map(folder=><div className="mobile-file-entry folder-entry" key={'folder-'+folder}><Folder size={15}/><span>{folder}</span></div>)}
+      {files.map(f=>{const Icon=iconFor(f.name);return <button className={'mobile-file-entry '+(activeId===f.id?'selected':'')} key={f.id} onClick={()=>{setActiveId(f.id);setShowFiles(false)}}><Icon size={15}/><span>{f.name}</span></button>})}
+      {!files.length&&!folders.length&&<p className="mobile-empty">{t('لا توجد ملفات بعد','No files yet')}</p>}
+    </div>}
     <div className="crumb">{active ? active.name.split('/').join('　›　') : t('ابدأ بإنشاء ملف جديد','Create a file to get started')}<span>{active?languageFor(active.name):'NEXORA'}</span></div>
     {active ? <div className="editor monaco-editor-wrap"><Editor height="100%" language={monacoLanguage(active.name)} theme={theme==='light'?'light':'vs-dark'} value={active.content} onChange={value=>updateCode(value ?? '')} options={{fontSize, minimap:{enabled:true}, wordWrap:wordWrap?'on':'off', automaticLayout:true, tabSize:2, scrollBeyondLastLine:false, padding:{top:12}, fontFamily:"'IBM Plex Mono', monospace", smoothScrolling:true, cursorBlinking:'smooth', renderLineHighlight:'all'}} /></div> :
       <div className="blank-state"><div className="blank-icon"><Braces size={30}/></div><h2>{t('مساحة عملك جاهزة','Your workspace is ready')}</h2><p>{t('ابدأ بإنشاء ملف JavaScript أو JSON أو أي ملف تحتاجه.','Create a JavaScript, JSON, or any file you need to begin.')}</p><button className="run" onClick={()=>setShowNew(true)}><Plus size={15}/>{t('إنشاء أول ملف','Create your first file')}</button></div>}
