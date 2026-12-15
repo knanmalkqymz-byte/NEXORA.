@@ -62,8 +62,23 @@ export default function App(){
    try{localStorage.setItem(STORAGE_KEY,JSON.stringify(workspace));setSaveState('saved');}catch{setSaveState('error');}
    if(user&&supabase&&cloudReady){setSaveState('syncing');const timer=window.setTimeout(async()=>{const {error}=await supabase.from('nexora_workspaces').upsert({user_id:user.id,workspace,updated_at:new Date().toISOString()},{onConflict:'user_id'});setSaveState(error?'error':'saved');},700);return ()=>window.clearTimeout(timer);}
  },[files,activeId,messages,lang,theme,fontSize,wordWrap,user,cloudReady]);
- async function authSubmit(e){e.preventDefault();if(!supabase){setAuthError('إعدادات Supabase غير موجودة في متغيرات البناء على Cloudflare. أضف VITE_SUPABASE_URL و VITE_SUPABASE_ANON_KEY ثم أعد النشر.');return;}setAuthBusy(true);setAuthError('');const result=authMode==='signup'?await supabase.auth.signUp({email:authEmail,password:authPassword}):await supabase.auth.signInWithPassword({email:authEmail,password:authPassword});setAuthBusy(false);if(result.error)setAuthError(result.error.message);else if(authMode==='signup'&&!result.data.session)setAuthError('تحقق من بريدك الإلكتروني لتفعيل الحساب.');}
- async function oauth(provider){if(!supabase)return;const {error}=await supabase.auth.signInWithOAuth({provider,options:{redirectTo:window.location.origin}});if(error)setAuthError(error.message);}
+ async function authSubmit(e){
+  e.preventDefault();
+  if(!supabase){setAuthError('إعدادات Supabase غير مكتملة. راجع متغيرات Cloudflare ثم أعد النشر.');return;}
+  setAuthBusy(true);setAuthError('');
+  try {
+   const result=authMode==='signup'
+    ? await supabase.auth.signUp({email:authEmail.trim(),password:authPassword})
+    : await supabase.auth.signInWithPassword({email:authEmail.trim(),password:authPassword});
+   if(result.error){
+    const m=result.error.message||'';
+    setAuthError(/invalid email/i.test(m)?'البريد الإلكتروني غير مقبول من خدمة المصادقة. تأكد من كتابته بشكل صحيح. إذا استمرت المشكلة نحتاج فحص إعدادات Email في Supabase.':/user already registered/i.test(m)?'هذا البريد مسجل مسبقاً؛ اختر تسجيل الدخول.':/email not confirmed/i.test(m)?'فعّل حسابك من رسالة التأكيد في بريدك الإلكتروني.':/invalid login credentials/i.test(m)?'البريد أو كلمة المرور غير صحيحة.':m);
+   } else if(authMode==='signup'&&!result.data.session){
+    setAuthError('تم إرسال طلب إنشاء الحساب. افتح رسالة التأكيد في بريدك الإلكتروني.');
+   }
+  } catch(err){setAuthError(err?.message||'تعذر الاتصال بخدمة تسجيل الدخول.');}
+  finally{setAuthBusy(false);}
+ }
  async function signOut(){if(supabase)await supabase.auth.signOut();setUser(null);setCloudReady(true);}
  const active=files.find(f=>f.id===activeId)||null;
  const lineCount=active ? Math.max(1,active.content.split('\n').length) : 0;
@@ -164,7 +179,7 @@ export default function App(){
      <input type="email" required value={authEmail} onChange={e=>setAuthEmail(e.target.value)} placeholder="البريد الإلكتروني"/>
      <input type="password" required minLength={6} value={authPassword} onChange={e=>setAuthPassword(e.target.value)} placeholder="كلمة المرور"/>
      <button className="run" disabled={authBusy} type="submit">{authBusy?'...':authMode==='signup'?'إنشاء الحساب':'تسجيل الدخول'}</button>
-     <div className="nexora-oauth">{['google','github','apple'].map(p=><button type="button" key={p} onClick={()=>oauth(p)}>{p}</button>)}</div>
+     <p className="nexora-auth-error">تسجيل Google وGitHub وApple غير مفعّل حالياً. استخدم البريد الإلكتروني مؤقتاً.</p>
      <button type="button" className="nexora-auth-switch" onClick={()=>{setAuthMode(authMode==='signup'?'signin':'signup');setAuthError('')}}>{authMode==='signup'?'لديك حساب؟ تسجيل الدخول':'ليس لديك حساب؟ إنشاء حساب'}</button>
      {authError&&<p className="nexora-auth-error">{authError}</p>}
      {!supabase&&<p className="nexora-auth-error">إعدادات Supabase غير موجودة في متغيرات البناء (Build environment) في Cloudflare. أضف VITE_SUPABASE_URL و VITE_SUPABASE_ANON_KEY ثم أعد النشر.</p>}
