@@ -7,7 +7,7 @@ const client = new Client({
 });
 
 client.once('ready', () => {
-  console.log(`Logged in as ${client.user.tag}`);
+  console.log('Logged in as ' + client.user.tag);
 });
 
 // Keep your bot token in a secure server-side secret.
