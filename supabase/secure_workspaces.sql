@@ -40,3 +40,5 @@ WITH CHECK ((SELECT auth.uid()) = user_id);
 CREATE POLICY "workspace_delete_own"
 ON public.nexora_workspaces FOR DELETE TO authenticated
 USING ((SELECT auth.uid()) = user_id);
+-- Refresh PostgREST's schema cache so the app can discover the table immediately.
+NOTIFY pgrst, 'reload schema';
