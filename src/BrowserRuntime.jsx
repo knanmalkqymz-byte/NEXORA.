@@ -12,7 +12,7 @@ function getContainer() {
 function toTree(files) {
   const tree = {};
   for (const item of files || []) {
-    const parts = String(item.name || '').replace(/^\\/+|\\/+$/g, '').split('/').filter(Boolean);
+    const parts = String(item.name || '').replace(/^\/+|\/+$/g, '').split('/').filter(Boolean);
     if (!parts.length) continue;
     let cursor = tree;
     for (let i = 0; i < parts.length - 1; i++) {
@@ -132,7 +132,7 @@ const BrowserRuntime = forwardRef(function BrowserRuntime({ files = [] }, ref) {
       <button className="run" onClick={run} disabled={status === 'starting' || status === 'running'}><Play size={13}/>{status === 'starting' ? 'جارٍ التجهيز' : 'تشغيل'}</button>
       <button className="runtime-stop" onClick={stop} disabled={status !== 'running'}><Square size={12}/> إيقاف</button>
     </div>
-    <pre className="browser-runtime-logs">{logs.join('\\n')}</pre>
+    <pre className="browser-runtime-logs">{logs.join('\n')}</pre>
     <small className="browser-runtime-note">التنفيذ داخل المتصفح؛ إغلاق الصفحة ينهي الجلسة. توافق مكتبات Discord واتصال Gateway يحتاج اختبارًا، وقد لا يعمل بسبب قيود شبكة المتصفح. على iPhone قد يوقف iOS الصفحة في الخلفية.</small>
   </section>;
 });
