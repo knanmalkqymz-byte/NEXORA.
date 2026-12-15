@@ -18,7 +18,7 @@ async function getContainer() {
 function toTree(files, folders = []) {
   const tree = {};
   for (const folder of folders || []) {
-    const parts = String(folder || '').replace(/^\\/+|\\/+$/g, '').split('/').filter(Boolean);
+    const parts = String(folder || '').replace(/^\/+|\/+$/g, '').split('/').filter(Boolean);
     let cursor = tree;
     for (const part of parts) {
       cursor[part] ||= { directory: {} };
