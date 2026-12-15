@@ -73,20 +73,31 @@ function stopActive() {
   return true;
 }
 function findNode() {
-  const binary = process.platform === 'win32' ? 'node.exe' : 'bin/node';
+  const binary = process.platform === 'win32' ? 'node.exe' : 'node';
   const candidates = [
+    // Packaged executables must be outside app.asar on Windows.
+    path.join(process.resourcesPath, 'app.asar.unpacked', 'node_modules', 'node', 'bin', binary),
     path.join(app.getAppPath(), 'node_modules', 'node', 'bin', binary),
     path.join(__dirname, '..', 'node_modules', 'node', 'bin', binary)
   ];
   for (const candidate of candidates) {
-    try { require('node:fs').accessSync(candidate); return candidate; } catch {}
+    try {
+      require('node:fs').accessSync(candidate);
+      return candidate;
+    } catch {}
   }
-  throw new Error('تعذر العثور على Node.js المرفق بالتطبيق. أعد تثبيت NEXORA.');
+  throw new Error('تعذر العثور على Node.js المرفق بالتطبيق. سجل التشخيص: ' + path.join(app.getPath('userData'), 'nexora-startup.log'));
 }
 function npmCli() {
-  const candidate = path.join(app.getAppPath(), 'node_modules', 'npm', 'bin', 'npm-cli.js');
-  try { require('node:fs').accessSync(candidate); return candidate; }
-  catch { throw new Error('تعذر العثور على npm المرفق بالتطبيق. أعد تثبيت NEXORA.'); }
+  const candidates = [
+    path.join(app.getAppPath(), 'node_modules', 'npm', 'bin', 'npm-cli.js'),
+    path.join(process.resourcesPath, 'app.asar.unpacked', 'node_modules', 'npm', 'bin', 'npm-cli.js'),
+    path.join(__dirname, '..', 'node_modules', 'npm', 'bin', 'npm-cli.js')
+  ];
+  for (const candidate of candidates) {
+    try { require('node:fs').accessSync(candidate); return candidate; } catch {}
+  }
+  throw new Error('تعذر العثور على npm المرفق بالتطبيق. أعد تثبيت NEXORA.');
 }
 function launchNpm(args, cwd, executable = 'npm') {
   const safeArgs = args.map(arg => {
@@ -163,6 +174,22 @@ function createWindow() {
   win.loadURL(APP_URL);
   win.on('closed', () => { win = null; stopActive(); });
 }
+
+// Keep a local startup log so errors can be diagnosed even after the dialog closes.
+function writeStartupLog(message) {
+  try {
+    const logFile = path.join(app.getPath('userData'), 'nexora-startup.log');
+    require('node:fs').appendFileSync(logFile, '[' + new Date().toISOString() + '] ' + String(message) + '\n', 'utf8');
+  } catch {}
+}
+process.on('uncaughtException', error => {
+  writeStartupLog(error?.stack || error);
+  const { dialog } = require('electron');
+  dialog.showErrorBox('NEXORA Studio - خطأ', String(error?.message || error) + '\n\nتم حفظ التفاصيل في nexora-startup.log داخل مجلد بيانات البرنامج.');
+});
+process.on('unhandledRejection', reason => writeStartupLog(reason?.stack || reason));
+app.on('render-process-gone', (_event, _contents, details) => writeStartupLog('Renderer process gone: ' + JSON.stringify(details)));
+
 app.whenReady().then(() => {
   app.setAppUserModelId('com.nexora.studio');
   createWindow();
