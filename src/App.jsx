@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { supabase } from './supabase.js';
 import { Bot, Braces, ChevronDown, Code2, FileCode2, FileJson, FilePlus2, Folder, FolderOpen, Languages, Play, Plus, Save, Send, Settings2, Sparkles, Terminal, X, Zap, Trash2 } from 'lucide-react';
 
 const starterFiles = [];
@@ -30,12 +31,40 @@ export default function App(){
  const [aiLoading,setAiLoading]=useState(false);
  const [notice,setNotice]=useState('');
  const [saveState,setSaveState]=useState('saved');
+ const [user,setUser]=useState(null);
+ const [authReady,setAuthReady]=useState(false);
+ const [cloudReady,setCloudReady]=useState(false);
+ const [authMode,setAuthMode]=useState('signin');
+ const [authEmail,setAuthEmail]=useState('');
+ const [authPassword,setAuthPassword]=useState('');
+ const [authError,setAuthError]=useState('');
+ const [authBusy,setAuthBusy]=useState(false);
  const [showFiles,setShowFiles]=useState(false);
  const ar=lang==='ar',t=(a,b)=>ar?a:b;
  useEffect(()=>{
-   try { localStorage.setItem(STORAGE_KEY, JSON.stringify({files,activeId,messages,lang,theme,fontSize,wordWrap})); setSaveState('saved'); }
-   catch { setSaveState('error'); }
- },[files,activeId,messages,lang,theme,fontSize,wordWrap]);
+   if(!supabase){setAuthReady(true);setCloudReady(true);return;}
+   let alive=true;
+   supabase.auth.getSession().then(async ({data})=>{
+     if(!alive)return;
+     const current=data.session?.user||null; setUser(current); setAuthReady(true);
+     if(current){
+       const {data:row}=await supabase.from('nexora_workspaces').select('workspace').eq('user_id',current.id).maybeSingle();
+       if(!alive)return;
+       if(row?.workspace){const w=row.workspace;if(Array.isArray(w.files))setFiles(w.files);if(w.activeId!==undefined)setActiveId(w.activeId);if(Array.isArray(w.messages))setMessages(w.messages);if(w.lang)setLang(w.lang);if(w.theme)setTheme(w.theme);if(w.fontSize)setFontSize(w.fontSize);if(typeof w.wordWrap==='boolean')setWordWrap(w.wordWrap);}
+     }
+     setCloudReady(true);
+   });
+   const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,session)=>{setUser(session?.user||null);if(!session?.user)setCloudReady(true);});
+   return ()=>{alive=false;subscription.unsubscribe();};
+ },[]);
+ useEffect(()=>{
+   const workspace={files,activeId,messages,lang,theme,fontSize,wordWrap};
+   try{localStorage.setItem(STORAGE_KEY,JSON.stringify(workspace));setSaveState('saved');}catch{setSaveState('error');}
+   if(user&&supabase&&cloudReady){setSaveState('syncing');const timer=window.setTimeout(async()=>{const {error}=await supabase.from('nexora_workspaces').upsert({user_id:user.id,workspace,updated_at:new Date().toISOString()},{onConflict:'user_id'});setSaveState(error?'error':'saved');},700);return ()=>window.clearTimeout(timer);}
+ },[files,activeId,messages,lang,theme,fontSize,wordWrap,user,cloudReady]);
+ async function authSubmit(e){e.preventDefault();if(!supabase){setAuthError('إعدادات Supabase غير مكتملة على Render.');return;}setAuthBusy(true);setAuthError('');const result=authMode==='signup'?await supabase.auth.signUp({email:authEmail,password:authPassword}):await supabase.auth.signInWithPassword({email:authEmail,password:authPassword});setAuthBusy(false);if(result.error)setAuthError(result.error.message);else if(authMode==='signup'&&!result.data.session)setAuthError('تحقق من بريدك الإلكتروني لتفعيل الحساب.');}
+ async function oauth(provider){if(!supabase)return;const {error}=await supabase.auth.signInWithOAuth({provider,options:{redirectTo:window.location.origin}});if(error)setAuthError(error.message);}
+ async function signOut(){if(supabase)await supabase.auth.signOut();setUser(null);setCloudReady(true);}
  const active=files.find(f=>f.id===activeId)||null;
  const lineCount=active ? Math.max(1,active.content.split('\n').length) : 0;
  function notify(msg){setNotice(msg);window.setTimeout(()=>setNotice(''),2600)}
@@ -75,7 +104,7 @@ export default function App(){
    <div className="brand"><span className="logo"><Zap size={20}/></span><div><b>NEXORA</b><small>STUDIO</small></div></div>
    <div className="project"><Folder size={15}/>{t('مشروع جديد','New project')}<ChevronDown size={14}/></div>
    <div className="spacer"/>
-   <span className="online">● {t('حفظ تلقائي محلي','Auto-saved locally')}</span>
+   <span className="online">● {user?t('حفظ سحابي تلقائي','Cloud auto-save'):t('حفظ تلقائي محلي','Auto-saved locally')}</span>{user&&<button className="ghost" onClick={signOut}>{t('تسجيل الخروج','Sign out')}</button>}
    <button className="ghost" onClick={()=>setPage(page==='settings'?'editor':'settings')}><Settings2 size={16}/><span className="header-label">{t('الإعدادات','Settings')}</span></button>
    <button className="ghost" onClick={()=>setLang(ar?'en':'ar')}><Languages size={16}/>{ar?'EN':'عربي'}</button>
    <button className="ghost" onClick={()=>setShowNew(true)}><FilePlus2 size={16}/><span className="header-label">{t('ملف جديد','New file')}</span></button>
@@ -125,5 +154,22 @@ export default function App(){
   </div>
   {showNew&&<div className="modal-backdrop" onClick={()=>setShowNew(false)}><form className="new-file-modal" onClick={e=>e.stopPropagation()} onSubmit={createFile}><button type="button" className="modal-close" onClick={()=>setShowNew(false)}><X size={17}/></button><h3>{t('إنشاء ملف جديد','Create new file')}</h3><p>{t('اكتب الاسم مع الامتداد، مثل index.js أو config.json','Enter a filename with extension, e.g. index.js or config.json')}</p><input autoFocus value={newName} onChange={e=>setNewName(e.target.value)} placeholder="index.js" /><button className="run" type="submit" disabled={!newName.trim()}><Plus size={15}/>{t('إنشاء الملف','Create file')}</button></form></div>}
   {notice&&<div className="toast">{notice}</div>}
+
+  {(!authReady || !user) && <div className="nexora-auth-screen">
+   <form className="nexora-auth-card" onSubmit={authSubmit}>
+    <div className="nexora-auth-logo">✦ NEXORA</div>
+    <h2>{authMode==='signup'?'إنشاء حساب جديد':'مرحباً بعودتك'}</h2>
+    <p>سجّل دخولك لحفظ مشاريعك وملفاتك سحابياً</p>
+    {!authReady?<p>جارٍ التحقق...</p>:<>
+     <input type="email" required value={authEmail} onChange={e=>setAuthEmail(e.target.value)} placeholder="البريد الإلكتروني"/>
+     <input type="password" required minLength={6} value={authPassword} onChange={e=>setAuthPassword(e.target.value)} placeholder="كلمة المرور"/>
+     <button className="run" disabled={authBusy} type="submit">{authBusy?'...':authMode==='signup'?'إنشاء الحساب':'تسجيل الدخول'}</button>
+     <div className="nexora-oauth">{['google','github','apple'].map(p=><button type="button" key={p} onClick={()=>oauth(p)}>{p}</button>)}</div>
+     <button type="button" className="nexora-auth-switch" onClick={()=>{setAuthMode(authMode==='signup'?'signin':'signup');setAuthError('')}}>{authMode==='signup'?'لديك حساب؟ تسجيل الدخول':'ليس لديك حساب؟ إنشاء حساب'}</button>
+     {authError&&<p className="nexora-auth-error">{authError}</p>}
+     {!supabase&&<p className="nexora-auth-error">يلزم ضبط VITE_SUPABASE_URL و VITE_SUPABASE_ANON_KEY في Render.</p>}
+    </>}
+   </form>
+  </div>}
  </div>
 }
