@@ -10,19 +10,27 @@ on:
 jobs:
   build:
     runs-on: windows-latest
-    defaults:
-      run:
-        working-directory: nexora-source
     steps:
-      - uses: actions/checkout@v4
-        with:
-          path: nexora-source
+      - name: Download source
+        shell: pwsh
+        run: |
+          $archive = Join-Path $env:RUNNER_TEMP "nexora-source.zip"
+          $extract = Join-Path $env:RUNNER_TEMP "nexora-source"
+          Invoke-WebRequest -Uri "https://api.github.com/repos/knanmalkqymz-byte/NEXORA./zipball/${{ github.sha }}" -OutFile $archive
+          Expand-Archive -Path $archive -DestinationPath $extract -Force
+          $source = Get-ChildItem $extract -Directory | Select-Object -First 1
+          $target = Join-Path $env:GITHUB_WORKSPACE "nexora-source"
+          New-Item -ItemType Directory -Path $target -Force | Out-Null
+          Copy-Item -Path (Join-Path $source.FullName '*') -Destination $target -Recurse -Force
       - uses: actions/setup-node@v4
         with:
           node-version: 22
       - run: npm install
+        working-directory: nexora-source
       - run: npm run build
+        working-directory: nexora-source
       - run: npm run desktop:build
+        working-directory: nexora-source
       - uses: actions/upload-artifact@v4
         with:
           name: NEXORA-Windows-Installer
