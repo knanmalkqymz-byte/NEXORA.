@@ -24,3 +24,15 @@
 .light-theme .settings-card>p,.light-theme .settings-heading p{color:#68718a}
 .light-theme .setting-control select{background:#f7f8fc;color:#24283d;border-color:#d5d9e6}
 @media(max-width:700px){.settings-page{padding:17px 13px}.settings-heading{align-items:flex-start;flex-direction:column}.settings-heading h2{font-size:21px}.settings-grid{grid-template-columns:1fr;gap:10px}.settings-card{padding:15px}.settings-view{height:100%!important;min-height:0!important}.settings-view>.settings-page{min-height:100%}.settings-heading .ghost{align-self:flex-start}}
+
+.nexora-auth-screen{position:fixed;inset:0;z-index:1000;background:#080b14;display:grid;place-items:center;padding:20px;color:#f5f7ff}
+.nexora-auth-card{width:min(100%,420px);background:#111827;border:1px solid #263247;border-radius:22px;padding:26px;display:grid;gap:13px;box-shadow:0 24px 80px #0009}
+.nexora-auth-logo{text-align:center;font-size:30px;font-weight:800;letter-spacing:3px}
+.nexora-auth-card h2,.nexora-auth-card p{text-align:center;margin:4px 0}
+.nexora-auth-card p{color:#9aa8bd}
+.nexora-auth-card input{padding:14px;border-radius:10px;border:1px solid #34435a;background:#0b1220;color:white;min-width:0}
+.nexora-oauth{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.nexora-oauth button{padding:11px;border-radius:9px;border:1px solid #34435a;background:#172033;color:white}
+.nexora-auth-switch{background:transparent;border:0;color:#aebcff;padding:8px}
+.nexora-auth-error{color:#ff9b9b!important;font-size:13px}
+@media(max-width:700px){.nexora-auth-card{padding:22px}.nexora-auth-logo{font-size:26px}}
