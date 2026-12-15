@@ -190,7 +190,7 @@ export default function App(){
    <button className="ghost" onClick={()=>setPage(page==='settings'?'editor':'settings')}><Settings2 size={16}/><span className="header-label">{t('الإعدادات','Settings')}</span></button>
    <button className="ghost" onClick={()=>setLang(ar?'en':'ar')}><Languages size={16}/>{ar?'EN':'عربي'}</button>
    <button className="ghost" onClick={()=>setShowNew(true)}><FilePlus2 size={16}/><span className="header-label">{t('ملف جديد','New file')}</span></button>
-   <button className="run" onClick={checkServer} disabled={serverBusy}><Play size={14}/>{t('اختبار الخادم','Test server')}</button>
+   <button className="run" onClick={()=>notify(t('مشغّل الاستضافة السحابية غير مُجهّز بعد؛ لم يتم تشغيل البوت.','Cloud runtime is not configured yet; the bot was not started.'))}><Play size={14}/>{t('تشغيل','Run')}</button>
   </header>
   <div className="layout">
    <aside className="rail"><FolderOpen/><Braces/><Code2/></aside>
@@ -207,7 +207,7 @@ export default function App(){
      <div className="settings-grid">
       <section className="settings-card"><h3>{t('المظهر','Appearance')}</h3><p>{t('اختر شكل مساحة العمل','Choose your workspace theme')}</p><div className="setting-control"><label>{t('السمة','Theme')}</label><select value={theme} onChange={e=>setTheme(e.target.value)}><option value="dark">{t('داكن','Dark')}</option><option value="light">{t('فاتح','Light')}</option></select></div><div className="setting-control"><label>{t('لغة الواجهة','Interface language')}</label><select value={lang} onChange={e=>setLang(e.target.value)}><option value="ar">العربية</option><option value="en">English</option></select></div></section>
       <section className="settings-card"><h3>{t('المحرر','Editor')}</h3><p>{t('تحكم بطريقة عرض وكتابة الكود','Control how code is displayed and edited')}</p><div className="setting-control"><label>{t('حجم الخط','Font size')} · {fontSize}px</label><input type="range" min="11" max="22" value={fontSize} onChange={e=>setFontSize(Number(e.target.value))}/></div><div className="setting-control"><label>{t('التفاف الأسطر','Word wrap')}</label><input type="checkbox" checked={wordWrap} onChange={e=>setWordWrap(e.target.checked)}/></div></section>
-      <section className="settings-card"><h3>{t('خادم الاستضافة','Hosting server')}</h3><p>{t('اربط واجهة NEXORA بخادم Node.js الذي يعمل على جهازك أو على استضافة سحابية.','Connect NEXORA to your Node.js server running locally or in the cloud.')}</p><div className="server-setting"><label>{t('عنوان الخادم','Server URL')}</label><input value={serverUrl} onChange={e=>{setServerUrl(e.target.value);setServerStatus('idle');setServerInfo('');}} placeholder="http://localhost:3000" dir="ltr"/><button className="run" type="button" onClick={checkServer} disabled={serverBusy}>{serverBusy?t('جارٍ الفحص...','Checking...'):t('اختبار الاتصال','Test connection')}</button><div className={'setting-status server-status '+serverStatus}>{serverStatus==='online'?'● ':serverStatus==='checking'?'◌ ':serverStatus==='offline'?'● ':'○ '}{serverInfo||t('لم يتم اختبار الاتصال بعد','Connection has not been tested yet')}</div></div></section>
+      <section className="settings-card"><h3>{t('تشغيل البوتات','Bot runtime')}</h3><p>{t('ستتم إدارة تشغيل البوت وإيقافه من أزرار شريط الأدوات. خدمة التشغيل السحابية لم تُربط بعد.','Start and stop bots from the toolbar. The cloud runtime is not connected yet.')}</p><div className="setting-status">{t('مشغّل Node.js السحابي: غير مُجهّز','Cloud Node.js runner: not configured')}</div></section>
       <section className="settings-card"><h3>{t('الحساب وتسجيل الدخول','Account & sign-in')}</h3><p>{t('تسجيل Google وApple وGitHub يحتاج إعداد مزود هوية وخادم مصادقة.','Google, Apple and GitHub sign-in require an identity provider and authentication backend.')}</p><div className="setting-status">{t('تسجيل الدخول غير مفعّل حالياً','Sign-in is not enabled yet')}</div></section>
      </div><div className="settings-note">{t('بعض الخيارات تحفظ داخل جلسة المتصفح فقط في هذه النسخة.','Some preferences are kept only for this browser session in this version.')}</div>
     </section>
@@ -226,22 +226,16 @@ export default function App(){
     <footer>{active?languageFor(active.name):'NEXORA'}<span>UTF-8</span><span>{saveState==='saved'?t('تم الحفظ','Saved'):t('تعذر الحفظ','Save error')}</span><span> {files.length} {t('ملفات','files')} </span></footer>
    </main>
    <aside className="assistant">
-    <div className="aihead"><span className="ai-logo"><Terminal size={17}/></span><div><b>NEXORA HOST</b><small>{t('إدارة خادم Node.js','Node.js server')}</small></div><label>HOST</label></div>
-    <div className="welcome"><span className="orb"><Zap size={25}/></span><h3>{t('اربط خادمك','Connect your server')}</h3><p>{t('أدخل عنوان خادم Node.js ثم اختبر الاتصال. ابدأ بـ http://localhost:3000 إذا كان الخادم يعمل على هذا الكمبيوتر.','Enter your Node.js server URL and test it. Use http://localhost:3000 when the server runs on this computer.')}</p></div>
-    <div className="host-controls">
-     <label>{t('رابط الخادم','Server URL')}</label>
-     <input value={serverUrl} onChange={e=>{setServerUrl(e.target.value);setServerStatus('idle');setServerInfo('');}} placeholder="http://localhost:3000" dir="ltr"/>
-     <button className="run" onClick={checkServer} disabled={serverBusy}><Zap size={14}/>{serverBusy?t('جارٍ الاتصال...','Connecting...'):t('اختبار الاتصال','Test connection')}</button>
-     <div className={'host-result '+serverStatus}>{serverStatus==='online'?'● ':serverStatus==='checking'?'◌ ':serverStatus==='offline'?'● ':'○ '}{serverInfo||t('بانتظار الاتصال','Waiting for connection')}</div>
-    </div>
+    <div className="aihead"><span className="ai-logo"><Terminal size={17}/></span><div><b>NEXORA RUNTIME</b><small>{t('إدارة تشغيل المشاريع','Project runtime')}</small></div><label>NODE.JS</label></div>
+    <div className="welcome"><span className="orb"><Zap size={25}/></span><h3>{t('مساحة تشغيل البوت','Bot runtime')}</h3><p>{t('اكتب ملفات البوت في المحرر، ثم استخدم زر تشغيل. ستظهر سجلات التشغيل هنا عند ربط المشغّل السحابي.','Edit your bot files, then use Run. Runtime logs will appear here once the cloud runner is connected.')}</p></div>
     <div className="host-features">
-     <b>{t('حالة الميزات','Feature status')}</b>
-     <p>✓ {t('واجهة NEXORA متصلة بالموقع','NEXORA web interface')}</p>
-     <p>{serverStatus==='online'?'✓':'○'} {t('اتصال خادم Node.js','Node.js server connection')}</p>
-     <p>○ {t('تشغيل المشاريع المعزول — قيد التجهيز','Isolated project runner — not ready yet')}</p>
-     <p>○ {t('الطرفية التفاعلية — قيد التجهيز','Interactive terminal — not ready yet')}</p>
+     <b>{t('حالة الاستضافة','Hosting status')}</b>
+     <p>✓ {t('المحرر وحفظ الملفات','Editor and file saving')}</p>
+     <p>✓ {t('واجهة الجوال والكمبيوتر','Mobile and desktop interface')}</p>
+     <p>○ {t('مشغّل Node.js السحابي غير مُجهّز','Cloud Node.js runner not configured')}</p>
+     <p>○ {t('تشغيل دائم للبوتات غير متاح بعد','Always-on bot hosting not available yet')}</p>
     </div>
-    <small className="warning">{t('عنوان localhost يعمل فقط على الجهاز الذي يشغّل الخادم. للوصول من الإنترنت نحتاج رابطاً عاماً آمناً.','localhost works only on the device running the server. Internet access requires a secure public URL.')}</small>
+    <small className="warning">{t('زر تشغيل ظاهر في الواجهة، لكنه لن يشغّل البوت فعلياً حتى تجهيز خادم التشغيل الآمن.','The Run button is visible, but it cannot execute the bot until the secure runtime server is deployed.')}</small>
    </aside>
   </div>
   {showNew&&<div className="modal-backdrop" onClick={()=>setShowNew(false)}><form className="new-file-modal" onClick={e=>e.stopPropagation()} onSubmit={createFile}><button type="button" className="modal-close" onClick={()=>setShowNew(false)}><X size={17}/></button><h3>{t('إنشاء ملف جديد','Create new file')}</h3><p>{t('اكتب الاسم مع الامتداد، مثل index.js أو config.json','Enter a filename with extension, e.g. index.js or config.json')}</p><input autoFocus value={newName} onChange={e=>setNewName(e.target.value)} placeholder="index.js" /><button className="run" type="submit" disabled={!newName.trim()}><Plus size={15}/>{t('إنشاء الملف','Create file')}</button></form></div>}
