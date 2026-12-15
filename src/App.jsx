@@ -25,6 +25,7 @@ export default function App(){
  const runtimeRef=useRef({});
  const editorRef=useRef(null);
  const cloudSaveQueueRef=useRef(Promise.resolve());
+ const saveRevisionRef=useRef(0);
  const workspaceSnapshotRef=useRef(null);
  const persistenceContextRef=useRef({user:null,cloudReady:false});
  const [lang,setLang]=useState(savedWorkspace.lang || 'ar');
@@ -161,7 +162,7 @@ export default function App(){
  useEffect(()=>{try{localStorage.setItem(SERVER_STORAGE_KEY,serverUrl.trim());}catch{}},[serverUrl]);
  const workspaceSnapshot={files,folders,activeId,messages,lang,theme,fontSize,wordWrap,savedAt:Date.now()};
  workspaceSnapshotRef.current=workspaceSnapshot;
- persistenceContextRef.current={user,cloudReady};
+ persistenceContextRef.current={user,cloudReady,cloudLoadError};
  useEffect(()=>{
    const persistLocal=()=>{
      const context=persistenceContextRef.current;
@@ -182,26 +183,39 @@ export default function App(){
  },[]);
  useEffect(()=>{
    const workspace=workspaceSnapshotRef.current;
+   if(!workspace)return;
    if(user&&!cloudReady)return;
-   try{localStorage.setItem(workspaceStorageKey(user?.id),JSON.stringify(workspace));}catch{setSaveState('error');return;}
+
+   // Invalidate older debounced writes whenever a newer workspace snapshot exists.
+   const revision=++saveRevisionRef.current;
+   try{
+     localStorage.setItem(workspaceStorageKey(user?.id),JSON.stringify(workspace));
+   }catch{
+     setSaveState('error');
+     return;
+   }
+
    if(user&&supabase){
      if(cloudLoadError){setSaveState('error');return;}
      setSaveState('syncing');
      const savingUserId=user.id;
-     const timer=window.setTimeout(async()=>{
-       // Serialize cloud writes so slower older requests cannot overwrite newer edits.
-       cloudSaveQueueRef.current=cloudSaveQueueRef.current.catch(()=>{}).then(async()=>{
-         return supabase.from('nexora_workspaces').upsert({
+     const timer=window.setTimeout(()=>{
+       const task=cloudSaveQueueRef.current.catch(()=>{}).then(async()=>{
+         if(revision!==saveRevisionRef.current)return;
+         const {error}=await supabase.from('nexora_workspaces').upsert({
            user_id:savingUserId,
            workspace,
            updated_at:new Date().toISOString()
          },{onConflict:'user_id'});
+         if(error)throw error;
        });
-       const {error}=await cloudSaveQueueRef.current;
-       if(user?.id===savingUserId){
-         if(!error){try{localStorage.setItem(workspaceStorageKey(savingUserId),JSON.stringify(workspace));}catch{}}
-         setSaveState(error?'error':'saved');
-       }
+       cloudSaveQueueRef.current=task;
+       task.then(()=>{
+         if(revision===saveRevisionRef.current)setSaveState('saved');
+       }).catch(error=>{
+         console.error('Cloud workspace autosave failed:',error);
+         if(revision===saveRevisionRef.current)setSaveState('error');
+       });
      },450);
      return ()=>window.clearTimeout(timer);
    }
@@ -377,28 +391,47 @@ async function signOut(){if(supabase)await supabase.auth.signOut();setUser(null)
  }
  async function saveWorkspaceNow(){
    const context=persistenceContextRef.current;
-   const workspace=workspaceSnapshotRef.current;
-   if(!workspace)return;
+   const current=workspaceSnapshotRef.current;
+   if(!current)return;
+   const workspace={
+     ...current,
+     files:current.files.map(file=>({...file})),
+     folders:[...current.folders],
+     messages:[...current.messages]
+   };
+   const revision=++saveRevisionRef.current;
    try{
+     // Persist on this device immediately, then queue the matching cloud snapshot.
      localStorage.setItem(workspaceStorageKey(context.user?.id),JSON.stringify(workspace));
      if(context.user&&supabase){
-       if(!context.cloudReady||cloudLoadError)throw new Error('الحفظ السحابي غير جاهز. احتفظنا بنسخة محلية.');
+       if(!context.cloudReady||context.cloudLoadError){
+         throw new Error('Cloud save is not ready; a local copy was retained.');
+       }
        setSaveState('syncing');
-       const saveTask=cloudSaveQueueRef.current.catch(()=>{}).then(async()=>{
+       const task=cloudSaveQueueRef.current.catch(()=>{}).then(async()=>{
+         if(revision!==saveRevisionRef.current)return;
          const {error}=await supabase.from('nexora_workspaces').upsert({
-           user_id:context.user.id,workspace,updated_at:new Date().toISOString()
+           user_id:context.user.id,
+           workspace,
+           updated_at:new Date().toISOString()
          },{onConflict:'user_id'});
          if(error)throw error;
        });
-       cloudSaveQueueRef.current=saveTask;
-       await saveTask;
+       cloudSaveQueueRef.current=task;
+       await task;
      }
-     setSaveState('saved');
-     notify(t('تم حفظ مساحة العمل','Workspace saved'));
+     if(revision===saveRevisionRef.current){
+       setSaveState('saved');
+       setNotice(t('تم حفظ مساحة العمل','Workspace saved'));
+       window.setTimeout(()=>setNotice(''),2600);
+     }
    }catch(error){
-     setSaveState('error');
-     notify(t('حُفظت نسخة محلية، لكن تعذر الحفظ السحابي','Saved locally, but cloud save failed'));
      console.error('Manual workspace save failed:',error);
+     if(revision===saveRevisionRef.current){
+       setSaveState('error');
+       setNotice(t('حُفظت نسخة محلية، لكن تعذر الحفظ السحابي','Saved locally, but cloud save failed'));
+       window.setTimeout(()=>setNotice(''),3200);
+     }
    }
  }
  useEffect(()=>{
@@ -550,7 +583,7 @@ async function signOut(){if(supabase)await supabase.auth.signOut();setUser(null)
       {!files.length&&!folders.length&&<p className="mobile-empty">{t('لا توجد ملفات بعد','No files yet')}</p>}
     </div></>}
     <div className="crumb">{active ? active.name.split('/').join('　›　') : t('ابدأ بإنشاء ملف جديد','Create a file to get started')}<span>{active?languageFor(active.name):'NEXORA'}</span></div>
-    {active ? <div className="editor monaco-editor-wrap"><Editor height="100%" language={monacoLanguage(active.name)} theme={theme==='light'?'light':'vs-dark'} value={active.content} onChange={value=>updateCode(value ?? '')} onMount={editor=>{editorRef.current=editor;}} options={{fontSize, minimap:{enabled:true}, wordWrap:wordWrap?'on':'off', automaticLayout:true, tabSize:2, scrollBeyondLastLine:false, padding:{top:12}, fontFamily:"'IBM Plex Mono', monospace", smoothScrolling:true, cursorBlinking:'smooth', renderLineHighlight:'all'}} /></div> :
+    {active ? <div className="editor monaco-editor-wrap"><Editor height="100%" language={monacoLanguage(active.name)} theme={theme==='light'?'light':'vs-dark'} value={active.content} onChange={value=>updateCode(value ?? '')} onMount={(editor,monaco)=>{editorRef.current=editor;editor.addCommand(monaco.KeyMod.CtrlCmd|monaco.KeyCode.KeyS,()=>saveWorkspaceNow());}} options={{fontSize, minimap:{enabled:true}, wordWrap:wordWrap?'on':'off', automaticLayout:true, tabSize:2, scrollBeyondLastLine:false, padding:{top:12}, fontFamily:"'IBM Plex Mono', monospace", smoothScrolling:true, cursorBlinking:'smooth', renderLineHighlight:'all'}} /></div> :
       <div className="blank-state"><div className="blank-icon"><Braces size={30}/></div><h2>{t('مساحة عملك جاهزة','Your workspace is ready')}</h2><p>{t('ابدأ بإنشاء ملف JavaScript أو JSON أو أي ملف تحتاجه.','Create a JavaScript, JSON, or any file you need to begin.')}</p><button className="run" onClick={()=>setShowNew(true)}><Plus size={15}/>{t('إنشاء أول ملف','Create your first file')}</button></div>}
     <section className="terminal-dock">
       <div className="terminal-tabs"><b><Terminal size={14}/> TERMINAL</b>{terminals.map(item=><button key={item.id} className={'terminal-tab '+(activeTerminal===item.id?'active':'')} onClick={()=>setActiveTerminal(item.id)}>{item.name}<span onClick={e=>{e.stopPropagation();removeTerminal(item.id)}}>×</span></button>)}<button className="terminal-add" onClick={addTerminal}><Plus size={14}/>{t('إنشاء Terminal جديد','New terminal')}</button></div>
