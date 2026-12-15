@@ -1,5 +1,5 @@
 const { app, BrowserWindow, ipcMain, shell } = require('electron');
-const { spawn } = require('node:child_process');
+const { spawn, execFileSync } = require('node:child_process');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 
@@ -42,6 +42,33 @@ function stopActive() {
   send('nexora:exit', { code: null, stopped: true });
   return true;
 }
+function findNode() {
+  try {
+    const command = process.platform === 'win32' ? 'where.exe' : 'which';
+    const result = execFileSync(command, ['node'], { encoding: 'utf8', windowsHide: true }).trim();
+    const first = result.split(/\r?\n/)[0];
+    if (first) return first;
+  } catch {}
+  throw new Error('ثبّت Node.js LTS على Windows أولاً، ثم أعد فتح NEXORA.');
+}
+function launchNpm(args, cwd, executable = 'npm') {
+  if (process.platform === 'win32') {
+    const safeArgs = args.map(arg => {
+      if (!/^[\w@./:=+,-]+$/.test(String(arg))) throw new Error('وسيط npm غير مسموح.');
+      return String(arg);
+    });
+    const child = spawn('cmd.exe', ['/d', '/s', '/c', executable + '.cmd ' + safeArgs.join(' ')], {
+      cwd, windowsHide: true, shell: false, env: { ...process.env, FORCE_COLOR: '0' }
+    });
+    active = child;
+    child.stdout.on('data', b => send('nexora:output', b.toString()));
+    child.stderr.on('data', b => send('nexora:output', b.toString()));
+    child.on('error', e => send('nexora:output', '\r\n[خطأ] ' + e.message + '\r\n'));
+    child.on('close', code => { if (active === child) active = null; send('nexora:exit', { code }); });
+    return { pid: child.pid };
+  }
+  return launch(executable, args, cwd);
+}
 function launch(executable, args, cwd) {
   if (active) stopActive();
   const child = spawn(executable, args, { cwd, windowsHide: true, shell: false, env: { ...process.env, FORCE_COLOR: '0' } });
@@ -70,12 +97,8 @@ ipcMain.handle('nexora:run-project', async (_event, payload) => {
       if (data.scripts?.start) args = ['run', 'start'];
     } catch { throw new Error('ملف package.json غير صالح.'); }
   } else if (!entry) throw new Error('أنشئ index.js أو أضف script باسم start في package.json.');
-  if (process.platform === 'win32' && args[0] === 'run') {
-    const npm = process.env.npm_execpath || 'npm.cmd';
-    return launch(npm, args, root);
-  }
-  if (args[0] === 'run') return launch('npm', args, root);
-  return launch(process.execPath, args, root);
+  if (args[0] === 'run') return launchNpm(args, root);
+  return launch(findNode(), args, root);
 });
 ipcMain.handle('nexora:command', async (_event, payload) => {
   const parts = parseCommand(payload?.command);
@@ -85,13 +108,8 @@ ipcMain.handle('nexora:command', async (_event, payload) => {
   if (!allowed.has(bin)) throw new Error('الأوامر المتاحة حالياً: node وnpm وnpx.');
   if (parts.some(x => /[;&|<>\x60\\n\\r]/.test(x))) throw new Error('هذا الأمر يحتوي على رموز غير مسموحة.');
   const root = await syncProject(payload?.files, payload?.folders);
-  if (bin === 'node') return launch(process.execPath, parts, root);
-  if (process.platform === 'win32') {
-    const npmPath = process.env.npm_execpath;
-    if (npmPath) return launch(process.execPath, [npmPath, ...parts], root);
-    throw new Error('لم يتم العثور على npm. أعد تثبيت Node.js LTS مع إضافة PATH.');
-  }
-  return launch(bin, parts, root);
+  if (bin === 'node') return launch(findNode(), parts, root);
+  return launchNpm(parts, root, bin);
 });
 ipcMain.handle('nexora:stop', () => ({ stopped: stopActive() }));
 
