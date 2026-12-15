@@ -181,3 +181,22 @@
  .mobile-file-entry{min-height:42px;flex-shrink:0}
  .layout main{position:relative}
 }
+
+/* Interactive VS Code-like terminal */
+.terminal-session .browser-runtime{margin:0;padding:10px 12px 12px;gap:8px;background:#090d16;min-height:100%;border:0;border-radius:0}
+.browser-runtime-actions{gap:7px;flex-wrap:wrap}
+.browser-runtime-actions .runtime-clear{display:inline-flex;align-items:center;gap:5px;border:1px solid #30364b;background:#151b29;color:#aab5c9;border-radius:7px;padding:7px 10px;font-size:10px}
+.terminal-command-form{display:flex;align-items:center;gap:8px;min-height:38px;padding:4px 7px;border:1px solid #343b52;border-radius:7px;background:#101625;direction:ltr}
+.terminal-command-form:focus-within{border-color:#8373d8}
+.terminal-prompt{color:#9f91ef;font:17px 'IBM Plex Mono',monospace}
+.terminal-command-form input{flex:1;min-width:0;background:transparent;border:0;outline:0;color:#e7eaf4;font:11px 'IBM Plex Mono',monospace;text-align:left}
+.terminal-command-form input::placeholder{color:#6e7890}
+.terminal-command-form button{display:grid;place-items:center;width:29px;height:28px;border:0;border-radius:5px;background:#51458a;color:#fff}
+.terminal-command-form button:disabled{opacity:.4}
+.terminal-session .browser-runtime-logs{min-height:65px;max-height:155px;font-size:11px;line-height:1.7}
+.terminal-session .browser-runtime-note{font-size:9px}
+@media(max-width:700px){
+ .terminal-session .browser-runtime{padding:8px}
+ .terminal-command-form{min-height:36px}
+ .terminal-session .browser-runtime-logs{min-height:48px;max-height:90px}
+}
