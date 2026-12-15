@@ -76,16 +76,22 @@ export default function App(){
        if(!alive)return;
        if(row?.workspace){
          const w=row.workspace;
+         const localWorkspace=readWorkspace();
          if(Array.isArray(w.files)){
-           const localFiles=readWorkspace().files;
-           // Do not replace a populated local recovery copy with an accidentally empty cloud snapshot.
-           if(w.files.length>0 || !Array.isArray(localFiles) || localFiles.length===0){
+           const localFiles=Array.isArray(localWorkspace.files)?localWorkspace.files:files;
+           // An empty cloud response must not erase this device's local recovery copy or starter workspace.
+           if(w.files.length>0 || localFiles.length===0){
              setFiles(w.files);
            }else{
+             setFiles(localFiles);
              console.warn('Cloud workspace is empty; preserving local project files.');
            }
          }
-         if(Array.isArray(w.folders))setFolders(w.folders);
+         if(Array.isArray(w.folders)){
+           const localFolders=Array.isArray(localWorkspace.folders)?localWorkspace.folders:folders;
+           if(w.folders.length>0 || localFolders.length===0)setFolders(w.folders);
+           else setFolders(localFolders);
+         }
          if(w.activeId!==undefined)setActiveId(w.activeId);
          if(Array.isArray(w.messages))setMessages(w.messages);
          if(w.lang)setLang(w.lang);
