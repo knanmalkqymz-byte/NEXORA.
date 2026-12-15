@@ -46,17 +46,51 @@ export default function App(){
  useEffect(()=>{
    if(!supabase){setAuthReady(true);setCloudReady(true);return;}
    let alive=true;
-   supabase.auth.getSession().then(async ({data})=>{
-     if(!alive)return;
-     const current=data.session?.user||null; setUser(current); setAuthReady(true);
-     if(current){
-       const {data:row}=await supabase.from('nexora_workspaces').select('workspace').eq('user_id',current.id).maybeSingle();
+   let loadedUserId=null;
+   const loadWorkspace=async(current)=>{
+     if(!current){setCloudReady(true);return;}
+     if(loadedUserId===current.id)return;
+     loadedUserId=current.id;
+     setCloudReady(false);
+     try{
+       const {data:row,error}=await supabase.from('nexora_workspaces').select('workspace').eq('user_id',current.id).maybeSingle();
        if(!alive)return;
-       if(row?.workspace){const w=row.workspace;if(Array.isArray(w.files))setFiles(w.files);if(w.activeId!==undefined)setActiveId(w.activeId);if(Array.isArray(w.messages))setMessages(w.messages);if(w.lang)setLang(w.lang);if(w.theme)setTheme(w.theme);if(w.fontSize)setFontSize(w.fontSize);if(typeof w.wordWrap==='boolean')setWordWrap(w.wordWrap);}
+       if(!error&&row?.workspace){
+         const w=row.workspace;
+         if(Array.isArray(w.files))setFiles(w.files);
+         if(w.activeId!==undefined)setActiveId(w.activeId);
+         if(Array.isArray(w.messages))setMessages(w.messages);
+         if(w.lang)setLang(w.lang);
+         if(w.theme)setTheme(w.theme);
+         if(w.fontSize)setFontSize(w.fontSize);
+         if(typeof w.wordWrap==='boolean')setWordWrap(w.wordWrap);
+       }
+     }catch(err){console.error('Workspace load failed:',err);}
+     finally{if(alive)setCloudReady(true);}
+   };
+   const {data:{subscription}}=supabase.auth.onAuthStateChange((event,session)=>{
+     const current=session?.user||null;
+     setUser(current);
+     if(current){
+       queueMicrotask(()=>{if(alive)loadWorkspace(current);});
+     }else{
+       loadedUserId=null;
+       setCloudReady(true);
      }
-     setCloudReady(true);
+     if(event!=='INITIAL_SESSION')setAuthReady(true);
    });
-   const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,session)=>{setUser(session?.user||null);if(!session?.user)setCloudReady(true);});
+   supabase.auth.getSession().then(async({data,error})=>{
+     if(!alive)return;
+     if(error)console.error('Session check failed:',error);
+     const current=data?.session?.user||null;
+     setUser(current);
+     if(current)await loadWorkspace(current);
+     else setCloudReady(true);
+     if(alive)setAuthReady(true);
+   }).catch(err=>{
+     console.error('Session check failed:',err);
+     if(alive){setUser(null);setCloudReady(true);setAuthReady(true);}
+   });
    return ()=>{alive=false;subscription.unsubscribe();};
  },[]);
  useEffect(()=>{
