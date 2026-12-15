@@ -39,6 +39,7 @@
     "files": [
       "dist/**/*",
       "desktop/**/*",
+      "node_modules/**/*",
       "package.json"
     ],
     "win": {
@@ -57,6 +58,9 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true
-    }
+    },
+    "asarUnpack": [
+      "node_modules/node/bin/**"
+    ]
   }
 }
