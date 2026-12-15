@@ -1,6 +1,6 @@
 import React, { forwardRef, useImperativeHandle, useRef, useState } from 'react';
 import { WebContainer } from '@webcontainer/api';
-import { Play, Square, LoaderCircle, Terminal } from 'lucide-react';
+import { Play, Square, Terminal } from 'lucide-react';
 
 let webContainerPromise;
 
