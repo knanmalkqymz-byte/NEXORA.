@@ -94,3 +94,20 @@
  header>.run{padding:7px 8px;font-size:9px}
  .layout>main{height:56%;min-height:300px}
 }
+
+
+/* Browser-based Node.js session runtime */
+.browser-runtime{margin:12px;padding:12px;border:1px solid #2a3044;border-radius:12px;background:#0d111d;display:flex;flex-direction:column;gap:10px;min-width:0}
+.browser-runtime-head,.browser-runtime-head>div,.browser-runtime-actions{display:flex;align-items:center;gap:8px}
+.browser-runtime-head{justify-content:space-between;color:#dce4f7;font-size:11px}
+.browser-runtime-head>div{gap:7px}
+.runtime-state{font-size:10px;padding:4px 8px;border-radius:20px;background:#252b3b;color:#aeb8cb}
+.runtime-state.running{background:#123a2a;color:#72e0a8}
+.runtime-state.starting{background:#3b3217;color:#f4d36c}
+.runtime-state.error{background:#3d1c25;color:#ff9ba9}
+.browser-runtime-actions{flex-wrap:wrap}
+.browser-runtime-actions .run,.browser-runtime-actions .runtime-stop{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:32px;padding:7px 12px;border:0;border-radius:7px;font-size:11px;cursor:pointer}
+.browser-runtime-actions .runtime-stop{background:#35212a;color:#ffb1bb}
+.browser-runtime-actions button:disabled{opacity:.45;cursor:not-allowed}
+.browser-runtime-logs{margin:0;padding:10px;min-height:120px;max-height:220px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;border-radius:8px;background:#070a12;color:#b8d7c0;font:11px/1.6 'IBM Plex Mono',monospace;direction:ltr;text-align:left}
+.browser-runtime-note{font-size:10px;line-height:1.65;color:#8f9ab0}
