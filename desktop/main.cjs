@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, session } = require('electron');
 const { spawn, execFileSync } = require('node:child_process');
 const fs = require('node:fs/promises');
 const path = require('node:path');
@@ -119,7 +119,7 @@ function createWindow() {
       contextIsolation: true, nodeIntegration: false, sandbox: true, webSecurity: true
     }
   });
-  win.webContents.setWindowOpenHandler(({ url }) => {
+  win.webContents.on('will-navigate', (event, url) => {\n    try { if (new URL(url).origin !== new URL(APP_URL).origin) event.preventDefault(); } catch { event.preventDefault(); }\n  });\n  win.webContents.setWindowOpenHandler(({ url }) => {
     if (url.startsWith('https://')) shell.openExternal(url);
     return { action: 'deny' };
   });
