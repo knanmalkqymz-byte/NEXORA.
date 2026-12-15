@@ -85,8 +85,8 @@ const BrowserRuntime = forwardRef(function BrowserRuntime({ files = [], folders 
       let entries;
       try {
         entries = await container.fs.readdir(directory, { withFileTypes: true });
-      } catch {
-        return;
+      } catch (error) {
+        throw new Error('تعذرت قراءة مجلد المشروع ' + directory + ': ' + (error?.message || String(error)));
       }
 
       for (const entry of entries) {
@@ -117,6 +117,14 @@ const BrowserRuntime = forwardRef(function BrowserRuntime({ files = [], folders 
     }
 
     await walk(root);
+
+    // Never replace a non-empty editor workspace with an empty scan result.
+    // This protects all project files if the browser runtime returns an incomplete listing.
+    if (nextFiles.length === 0 && files.length > 0) {
+      log('تم تجاهل مزامنة فارغة لحماية ملفات المشروع. لم يتم حذف أي ملف من المحرر.');
+      return;
+    }
+
     if (mountedRef.current) onWorkspaceChangeRef.current?.(nextFiles, nextFolders);
   }
 
@@ -205,9 +213,20 @@ const BrowserRuntime = forwardRef(function BrowserRuntime({ files = [], folders 
         try { packageData = JSON.parse(packageFile.content || '{}'); }
         catch { throw new Error('ملف package.json يحتوي على JSON غير صالح.'); }
       }
-      const target = packageData.scripts?.start ? 'npm start' : files.some(file => file.name === 'index.js') ? 'node index.js' : '';
+      const sourceExtensions = /\\.(?:mjs|cjs|js|jsx|ts|tsx|py|html)$/i;
+      const sourceFiles = files.filter(file => sourceExtensions.test(file.name));
+      const hasSourceCode = sourceFiles.some(file => String(file.content || '').trim().length > 0);
+
+      if (!hasSourceCode) {
+        const emptyEntry = sourceFiles[0]?.name || 'index.js';
+        log('ملف التشغيل فارغ (' + emptyEntry + '). أضف الكود أولاً، ولم يتم حذف أو تغيير أي ملف.');
+        return;
+      }
+
+      const hasIndex = files.some(file => file.name === 'index.js' && String(file.content || '').trim());
+      const target = packageData.scripts?.start ? 'npm start' : hasIndex ? 'node index.js' : '';
       if (!target) {
-        log('لم أجد scripts.start أو index.js. أنشئ ملف index.js أو أضف start داخل package.json.');
+        log('لم أجد ملف تشغيل يحتوي على كود. أنشئ index.js واكتب الكود داخله، أو أضف أمر start في package.json.');
         return;
       }
       await syncFiles(containerRef.current);
