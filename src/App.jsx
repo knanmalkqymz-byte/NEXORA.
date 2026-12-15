@@ -317,18 +317,18 @@ export default function App(){
      </div><div className="settings-note">{t('بعض الخيارات تحفظ داخل جلسة المتصفح فقط في هذه النسخة.','Some preferences are kept only for this browser session in this version.')}</div>
     </section>
     <div className="tab">
-     <button className="mobile-files" onClick={()=>setShowFiles(v=>!v)}><FolderOpen size={16}/></button>
+     <button className="mobile-files" onClick={()=>setShowFiles(v=>!v)} aria-label={t('قائمة الملفات','File list')} aria-expanded={showFiles}><FolderOpen size={16}/><span>{t('الملفات','Files')}</span></button>
      {active ? <><FileCode2 size={15}/>{active.name}</> : <><Code2 size={15}/>{t('محرر فارغ','Empty editor')}</>}
      <span className="spacer"/>
      <button className="small" disabled={!active} onClick={download}><Save size={15}/></button>
      <button className="small" onClick={addTerminal} title="New terminal"><Terminal size={15}/></button>
     </div>
-    {showFiles&&<div className="mobile-file-list">
+    {showFiles&&<><button type="button" className="mobile-file-backdrop" onClick={()=>setShowFiles(false)} aria-label={t('إغلاق قائمة الملفات','Close file list')}/><div className="mobile-file-list">
       <div className="mobile-file-heading"><b><FolderOpen size={15}/>{t('ملفات المشروع','PROJECT FILES')}</b><button onClick={()=>{setNewName('');setShowNew(true)}}><FilePlus2 size={16}/></button><button onClick={()=>{setNewName('');setShowFolderModal(true)}}><Folder size={16}/></button><button onClick={()=>setShowFiles(false)}><X size={16}/></button></div>
       {folders.map(folder=><div className="mobile-file-entry folder-entry" key={'folder-'+folder}><Folder size={15}/><span>{folder}</span></div>)}
       {files.map(f=>{const Icon=iconFor(f.name);return <button className={'mobile-file-entry '+(activeId===f.id?'selected':'')} key={f.id} onClick={()=>{setActiveId(f.id);setShowFiles(false)}}><Icon size={15}/><span>{f.name}</span></button>})}
       {!files.length&&!folders.length&&<p className="mobile-empty">{t('لا توجد ملفات بعد','No files yet')}</p>}
-    </div>}
+    </div></>}
     <div className="crumb">{active ? active.name.split('/').join('　›　') : t('ابدأ بإنشاء ملف جديد','Create a file to get started')}<span>{active?languageFor(active.name):'NEXORA'}</span></div>
     {active ? <div className="editor monaco-editor-wrap"><Editor height="100%" language={monacoLanguage(active.name)} theme={theme==='light'?'light':'vs-dark'} value={active.content} onChange={value=>updateCode(value ?? '')} options={{fontSize, minimap:{enabled:true}, wordWrap:wordWrap?'on':'off', automaticLayout:true, tabSize:2, scrollBeyondLastLine:false, padding:{top:12}, fontFamily:"'IBM Plex Mono', monospace", smoothScrolling:true, cursorBlinking:'smooth', renderLineHighlight:'all'}} /></div> :
       <div className="blank-state"><div className="blank-icon"><Braces size={30}/></div><h2>{t('مساحة عملك جاهزة','Your workspace is ready')}</h2><p>{t('ابدأ بإنشاء ملف JavaScript أو JSON أو أي ملف تحتاجه.','Create a JavaScript, JSON, or any file you need to begin.')}</p><button className="run" onClick={()=>setShowNew(true)}><Plus size={15}/>{t('إنشاء أول ملف','Create your first file')}</button></div>}
