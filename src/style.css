@@ -170,8 +170,8 @@
  .mobile-menu-trigger{display:flex;flex-shrink:0}
  header>.online,header>.ghost{display:none}
  header>.run{margin-inline-start:0}
- .mobile-menu-backdrop{display:block;position:fixed;inset:0;z-index:80;background:#03040ac9}
- .mobile-menu{display:flex;position:absolute;top:62px;inset-inline:10px auto;width:min(300px,calc(100vw - 20px));padding:10px;background:#121625;border:1px solid #38334f;border-radius:14px;box-shadow:0 18px 55px #000b;flex-direction:column;gap:5px}
+ .mobile-menu-backdrop{display:block;position:fixed;inset:0;z-index:80;background:transparent}
+ .mobile-menu{display:flex;position:fixed;z-index:81;top:62px;inset-inline-start:10px;width:min(300px,calc(100vw - 20px));padding:10px;background:#121625;border:1px solid #38334f;border-radius:14px;box-shadow:0 18px 55px #000b;flex-direction:column;gap:5px}
  .mobile-menu-heading{display:flex;align-items:center;justify-content:space-between;padding:7px 8px 12px;color:#9da6bd;font-size:10px;letter-spacing:1px}
  .mobile-menu-heading button{display:grid;place-items:center;border:0;background:none;color:#c8cde0}
  .mobile-menu>button{display:flex;align-items:center;gap:12px;width:100%;padding:12px;border:1px solid transparent;border-radius:9px;background:#191e2e;color:#d4d8e7;text-align:start;font-size:12px}
