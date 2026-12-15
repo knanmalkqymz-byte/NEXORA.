@@ -68,11 +68,18 @@ export default function App(){
   setAuthBusy(true);setAuthError('');
   try {
    const result=authMode==='signup'
-    ? await supabase.auth.signUp({email:authEmail.trim(),password:authPassword})
-    : await supabase.auth.signInWithPassword({email:authEmail.trim(),password:authPassword});
+    ? await supabase.auth.signUp({
+        email: authEmail.trim().toLowerCase(),
+        password: authPassword,
+        options: { emailRedirectTo: window.location.origin }
+      })
+    : await supabase.auth.signInWithPassword({
+        email: authEmail.trim().toLowerCase(),
+        password: authPassword
+      });
    if(result.error){
     const m=result.error.message||'';
-    setAuthError(/invalid email/i.test(m)?'البريد الإلكتروني غير مقبول من خدمة المصادقة. تأكد من كتابته بشكل صحيح. إذا استمرت المشكلة نحتاج فحص إعدادات Email في Supabase.':/user already registered/i.test(m)?'هذا البريد مسجل مسبقاً؛ اختر تسجيل الدخول.':/email not confirmed/i.test(m)?'فعّل حسابك من رسالة التأكيد في بريدك الإلكتروني.':/invalid login credentials/i.test(m)?'البريد أو كلمة المرور غير صحيحة.':m);
+    setAuthError(/invalid email/i.test(m)?'البريد الإلكتروني غير مقبول من خدمة المصادقة. تأكد من كتابته بشكل صحيح. إذا استمرت المشكلة نحتاج فحص إعدادات Email في Supabase.':/user already registered/i.test(m)?'هذا البريد مسجل مسبقاً؛ اختر تسجيل الدخول.':/email not confirmed/i.test(m)?'فعّل حسابك من رسالة التأكيد في بريدك الإلكتروني.':/invalid login credentials/i.test(m)?'البريد أو كلمة المرور غير صحيحة.':/email provider is disabled/i.test(m)?'تسجيل البريد الإلكتروني معطّل في Supabase. فعّل Email من إعدادات المصادقة.':/rate limit/i.test(m)?'طلبات كثيرة. انتظر قليلاً ثم حاول مرة أخرى.':/password should be at least/i.test(m)?'كلمة المرور قصيرة؛ استخدم 6 أحرف أو أكثر.':m);
    } else if(authMode==='signup'&&!result.data.session){
     setAuthError('تم إرسال طلب إنشاء الحساب. افتح رسالة التأكيد في بريدك الإلكتروني.');
    }
