@@ -187,6 +187,19 @@ const BrowserRuntime = forwardRef(function BrowserRuntime({ files = [], folders 
     }
   }
 
+  const desktopBridge = typeof window !== 'undefined' ? window.nexoraDesktop : null;
+
+  useEffect(() => {
+    if (!desktopBridge?.isDesktop) return;
+    log('تم اكتشاف NEXORA Desktop — التشغيل المحلي على Windows جاهز.');
+    const offOutput = desktopBridge.onOutput?.(chunk => log(chunk));
+    const offExit = desktopBridge.onExit?.(info => {
+      if (mountedRef.current) setStatus('stopped');
+      log(info?.stopped ? '\\r\\n[تم الإيقاف]\\r\\n' : '\\r\\n[انتهت العملية: ' + info?.code + ']\\r\\n');
+    });
+    return () => { offOutput?.(); offExit?.(); };
+  }, []);
+
   async function ensureShell() {
     if (shellRef.current) return shellRef.current;
     if (bootingRef.current) {
@@ -228,6 +241,21 @@ const BrowserRuntime = forwardRef(function BrowserRuntime({ files = [], folders 
   }
 
   async function sendCommand(value = command) {
+    if (desktopBridge?.isDesktop) {
+      const text = value.trim();
+      if (!text) return;
+      setCommand('');
+      log('\\r\\n$ ' + text + '\\r\\n');
+      setStatus('starting');
+      try {
+        await desktopBridge.runCommand({ command: text, files: latestFilesRef.current, folders: latestFoldersRef.current });
+        setStatus('running');
+      } catch (error) {
+        setStatus('error');
+        log('[خطأ] ' + (error?.message || String(error)) + '\\r\\n');
+      }
+      return;
+    }
     const text = value.trim();
     if (!text) return;
     setCommand('');
@@ -242,6 +270,18 @@ const BrowserRuntime = forwardRef(function BrowserRuntime({ files = [], folders 
   }
 
   async function run() {
+    if (desktopBridge?.isDesktop) {
+      setStatus('starting');
+      log('\\r\\n[تشغيل المشروع محلياً على Windows...]\\r\\n');
+      try {
+        await desktopBridge.runProject({ files: latestFilesRef.current, folders: latestFoldersRef.current });
+        setStatus('running');
+      } catch (error) {
+        setStatus('error');
+        log('[خطأ] ' + (error?.message || String(error)) + '\\r\\n');
+      }
+      return;
+    }
     try {
       const shell = await ensureShell();
       const packageFile = files.find(file => file.name === 'package.json');
@@ -290,6 +330,11 @@ const BrowserRuntime = forwardRef(function BrowserRuntime({ files = [], folders 
   }
 
   async function stop() {
+    if (desktopBridge?.isDesktop) {
+      try { await desktopBridge.stop(); setStatus('stopped'); }
+      catch (error) { log('[خطأ في الإيقاف] ' + (error?.message || String(error))); }
+      return;
+    }
     await interrupt();
   }
 
