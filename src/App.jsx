@@ -1,4 +1,5 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import BrowserRuntime from './BrowserRuntime.jsx';
 import Editor from '@monaco-editor/react';
 import { supabase } from './supabase.js';
 import { Bot, Braces, ChevronDown, Code2, FileCode2, FileJson, FilePlus2, Folder, FolderOpen, Languages, Play, Plus, Save, Send, Settings2, Sparkles, Terminal, X, Zap, Trash2 } from 'lucide-react';
@@ -20,6 +21,7 @@ const iconFor = (name='') => name.endsWith('.json') ? FileJson : FileCode2;
 const monacoLanguage = (name='') => ({js:'javascript',jsx:'javascript',ts:'typescript',tsx:'typescript',json:'json',md:'markdown',html:'html',css:'css',py:'python',yml:'yaml',yaml:'yaml',xml:'xml',sql:'sql',sh:'shell'}[name.split('.').pop().toLowerCase()] || 'plaintext');
 
 export default function App(){
+ const runtimeRef=useRef(null);
  const [lang,setLang]=useState(savedWorkspace.lang || 'ar');
  const [page,setPage]=useState('editor');
  const [theme,setTheme]=useState(savedWorkspace.theme || 'dark');
@@ -190,7 +192,7 @@ export default function App(){
    <button className="ghost" onClick={()=>setPage(page==='settings'?'editor':'settings')}><Settings2 size={16}/><span className="header-label">{t('الإعدادات','Settings')}</span></button>
    <button className="ghost" onClick={()=>setLang(ar?'en':'ar')}><Languages size={16}/>{ar?'EN':'عربي'}</button>
    <button className="ghost" onClick={()=>setShowNew(true)}><FilePlus2 size={16}/><span className="header-label">{t('ملف جديد','New file')}</span></button>
-   <button className="run" onClick={()=>notify(t('مشغّل الاستضافة السحابية غير مُجهّز بعد؛ لم يتم تشغيل البوت.','Cloud runtime is not configured yet; the bot was not started.'))}><Play size={14}/>{t('تشغيل','Run')}</button>
+   <button className="run" onClick={()=>runtimeRef.current?.run()}><Play size={14}/>{t('تشغيل','Run')}</button>
   </header>
   <div className="layout">
    <aside className="rail"><FolderOpen/><Braces/><Code2/></aside>
@@ -228,14 +230,8 @@ export default function App(){
    <aside className="assistant">
     <div className="aihead"><span className="ai-logo"><Terminal size={17}/></span><div><b>NEXORA RUNTIME</b><small>{t('إدارة تشغيل المشاريع','Project runtime')}</small></div><label>NODE.JS</label></div>
     <div className="welcome"><span className="orb"><Zap size={25}/></span><h3>{t('مساحة تشغيل البوت','Bot runtime')}</h3><p>{t('اكتب ملفات البوت في المحرر، ثم استخدم زر تشغيل. ستظهر سجلات التشغيل هنا عند ربط المشغّل السحابي.','Edit your bot files, then use Run. Runtime logs will appear here once the cloud runner is connected.')}</p></div>
-    <div className="host-features">
-     <b>{t('حالة الاستضافة','Hosting status')}</b>
-     <p>✓ {t('المحرر وحفظ الملفات','Editor and file saving')}</p>
-     <p>✓ {t('واجهة الجوال والكمبيوتر','Mobile and desktop interface')}</p>
-     <p>○ {t('مشغّل Node.js السحابي غير مُجهّز','Cloud Node.js runner not configured')}</p>
-     <p>○ {t('تشغيل دائم للبوتات غير متاح بعد','Always-on bot hosting not available yet')}</p>
-    </div>
-    <small className="warning">{t('زر تشغيل ظاهر في الواجهة، لكنه لن يشغّل البوت فعلياً حتى تجهيز خادم التشغيل الآمن.','The Run button is visible, but it cannot execute the bot until the secure runtime server is deployed.')}</small>
+    <BrowserRuntime ref={runtimeRef} files={files}/>
+    <small className="warning">{t('التشغيل يتم داخل علامة تبويب المتصفح، وقد لا تدعم بيئة المتصفح جميع اتصالات Discord أو مكتبات Node.js.','Execution runs inside this browser tab; Discord networking and some Node.js packages may not be supported.')}</small>
    </aside>
   </div>
   {showNew&&<div className="modal-backdrop" onClick={()=>setShowNew(false)}><form className="new-file-modal" onClick={e=>e.stopPropagation()} onSubmit={createFile}><button type="button" className="modal-close" onClick={()=>setShowNew(false)}><X size={17}/></button><h3>{t('إنشاء ملف جديد','Create new file')}</h3><p>{t('اكتب الاسم مع الامتداد، مثل index.js أو config.json','Enter a filename with extension, e.g. index.js or config.json')}</p><input autoFocus value={newName} onChange={e=>setNewName(e.target.value)} placeholder="index.js" /><button className="run" type="submit" disabled={!newName.trim()}><Plus size={15}/>{t('إنشاء الملف','Create file')}</button></form></div>}
