@@ -20,7 +20,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const distPath = path.join(__dirname, 'dist');
 
 app.get('/api/health', (_req, res) => {
-  res.json({ ok: true, service: 'NEXORA API', aiConfigured: Boolean(process.env.AI_API_KEY) });
+  res.json({ online: true, name: 'NEXORA SERVER', service: 'NEXORA API', runtime: 'node', executionReady: false });
 });
 
 app.post('/api/chat', async (req, res) => {
