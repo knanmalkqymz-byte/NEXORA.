@@ -14,7 +14,7 @@ async function getContainer() {
 function toTree(files, folders = []) {
   const tree = {};
   for (const folder of folders || []) {
-    const parts = String(folder || '').replace(/^\\/+|\\/+$/g, '').split('/').filter(Boolean);
+    const parts = String(folder || '').split('/').filter(Boolean);
     let cursor = tree;
     for (const part of parts) {
       cursor[part] ||= { directory: {} };
@@ -23,7 +23,7 @@ function toTree(files, folders = []) {
     }
   }
   for (const item of files || []) {
-    const parts = String(item.name || '').replace(/^\\/+|\\/+$/g, '').split('/').filter(Boolean);
+    const parts = String(item.name || '').split('/').filter(Boolean);
     if (!parts.length) continue;
     let cursor = tree;
     for (let i = 0; i < parts.length - 1; i++) {
