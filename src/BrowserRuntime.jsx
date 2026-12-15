@@ -158,7 +158,7 @@ const BrowserRuntime = forwardRef(function BrowserRuntime({ files = [], folders 
     }
     try {
       // Send ETX (Ctrl+C) to the interactive terminal without killing the shell.
-      await writeShellInput(shell, '\\x03');
+      await writeShellInput(shell, '\x03');
     } catch (error) {
       log('تعذر إرسال Ctrl+C: ' + (error?.message || String(error)));
     }
