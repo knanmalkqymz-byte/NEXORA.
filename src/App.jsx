@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import Editor from '@monaco-editor/react';
 import { supabase } from './supabase.js';
 import { Bot, Braces, ChevronDown, Code2, FileCode2, FileJson, FilePlus2, Folder, FolderOpen, Languages, Play, Plus, Save, Send, Settings2, Sparkles, Terminal, X, Zap, Trash2 } from 'lucide-react';
 
@@ -14,6 +15,7 @@ const languageFor = (name='') => {
   return ({js:'JavaScript',jsx:'React JSX',ts:'TypeScript',tsx:'React TSX',json:'JSON',md:'Markdown',html:'HTML',css:'CSS',py:'Python',txt:'Plain Text',yml:'YAML',yaml:'YAML',env:'Environment'}[ext] || 'Plain Text');
 };
 const iconFor = (name='') => name.endsWith('.json') ? FileJson : FileCode2;
+const monacoLanguage = (name='') => ({js:'javascript',jsx:'javascript',ts:'typescript',tsx:'typescript',json:'json',md:'markdown',html:'html',css:'css',py:'python',yml:'yaml',yaml:'yaml',xml:'xml',sql:'sql',sh:'shell'}[name.split('.').pop().toLowerCase()] || 'plaintext');
 
 export default function App(){
  const [lang,setLang]=useState(savedWorkspace.lang || 'ar');
@@ -160,7 +162,7 @@ export default function App(){
     </div>
     {showFiles&&<div className="mobile-file-list">{files.map(f=><button key={f.id} onClick={()=>{setActiveId(f.id);setShowFiles(false)}}>{f.name}</button>)}<button onClick={()=>{setShowNew(true);setShowFiles(false)}}><Plus size={14}/>{t('ملف جديد','New file')}</button></div>}
     <div className="crumb">{active ? active.name.split('/').join('　›　') : t('ابدأ بإنشاء ملف جديد','Create a file to get started')}<span>{active?languageFor(active.name):'NEXORA'}</span></div>
-    {active ? <div className="editor"><div className="numbers">{Array.from({length:lineCount},(_,i)=><div key={i}>{i+1}</div>)}</div><textarea style={{fontSize:fontSize+'px',whiteSpace:wordWrap?'pre-wrap':'pre'}} spellCheck="false" value={active.content} onChange={e=>updateCode(e.target.value)} aria-label="Code editor" autoCapitalize="off" autoCorrect="off" /></div> :
+    {active ? <div className="editor monaco-editor-wrap"><Editor height="100%" language={monacoLanguage(active.name)} theme={theme==='light'?'light':'vs-dark'} value={active.content} onChange={value=>updateCode(value ?? '')} options={{fontSize, minimap:{enabled:true}, wordWrap:wordWrap?'on':'off', automaticLayout:true, tabSize:2, scrollBeyondLastLine:false, padding:{top:12}, fontFamily:"'IBM Plex Mono', monospace", smoothScrolling:true, cursorBlinking:'smooth', renderLineHighlight:'all'}} /></div> :
       <div className="blank-state"><div className="blank-icon"><Braces size={30}/></div><h2>{t('مساحة عملك جاهزة','Your workspace is ready')}</h2><p>{t('ابدأ بإنشاء ملف JavaScript أو JSON أو أي ملف تحتاجه.','Create a JavaScript, JSON, or any file you need to begin.')}</p><button className="run" onClick={()=>setShowNew(true)}><Plus size={15}/>{t('إنشاء أول ملف','Create your first file')}</button></div>}
     {term&&<section className="terminal"><div className="terminal-title">{t('الطرفية','TERMINAL')}<button className="small" onClick={()=>setTerm(false)}><X size={14}/></button></div><p><b>nexora</b> ~/project $ {t('جاهز للعمل','Ready')}</p><small>{t('هذه نافذة طرفية للعرض فقط حالياً؛ تنفيذ أوامر النظام يحتاج خادماً معزولاً منفصلاً.','Display-only terminal for now; real shell commands require a separate isolated execution server.')}</small></section>}
     <footer>{active?languageFor(active.name):'NEXORA'}<span>UTF-8</span><span>{saveState==='saved'?t('تم الحفظ','Saved'):t('تعذر الحفظ','Save error')}</span><span> {files.length} {t('ملفات','files')} </span></footer>
