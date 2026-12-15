@@ -1,4 +1,4 @@
-import {useState} from 'react';
+import React, {useState} from 'react';
 import {Bot,Braces,ChevronDown,Code2,FileCode2,Folder,FolderOpen,Languages,Play,Plus,Save,Send,Settings2,Sparkles,Terminal, X, Zap} from 'lucide-react';
 const starter = `const { Client, GatewayIntentBits } = require('discord.js');
 
