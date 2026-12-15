@@ -167,7 +167,7 @@ export default function App(){
      <div className="nexora-oauth">{['google','github','apple'].map(p=><button type="button" key={p} onClick={()=>oauth(p)}>{p}</button>)}</div>
      <button type="button" className="nexora-auth-switch" onClick={()=>{setAuthMode(authMode==='signup'?'signin':'signup');setAuthError('')}}>{authMode==='signup'?'لديك حساب؟ تسجيل الدخول':'ليس لديك حساب؟ إنشاء حساب'}</button>
      {authError&&<p className="nexora-auth-error">{authError}</p>}
-     {!supabase&&<p className="nexora-auth-error">يلزم ضبط VITE_SUPABASE_URL و VITE_SUPABASE_ANON_KEY في Render.</p>}
+     {!supabase&&<p className="nexora-auth-error">إعدادات Supabase غير موجودة في متغيرات البناء (Build environment) في Cloudflare. أضف VITE_SUPABASE_URL و VITE_SUPABASE_ANON_KEY ثم أعد النشر.</p>}
     </>}
    </form>
   </div>}
