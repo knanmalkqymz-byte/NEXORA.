@@ -102,7 +102,9 @@ function launch(executable, args, cwd) {
   active = child;
   child.stdout.on('data', b => send('nexora:output', b.toString()));
   child.stderr.on('data', b => send('nexora:output', b.toString()));
-  child.on('error', e => send('nexora:output', '\\r\\n[خطأ] ' + e.message + '\\r\\n'));
+  child.on('error', e => send('nexora:output', '\\r\
+[خطأ] ' + e.message + '\\r\
+'));
   child.on('close', code => {
     if (active === child) active = null;
     send('nexora:exit', { code });
@@ -134,7 +136,8 @@ ipcMain.handle('nexora:command', async (_event, payload) => {
   if (!bin) return { empty: true };
   const allowed = new Set(['node', 'npm', 'npx']);
   if (!allowed.has(bin)) throw new Error('الأوامر المتاحة حالياً: node وnpm وnpx.');
-  if (parts.some(x => /[;&|<>\x60\\n\\r]/.test(x))) throw new Error('هذا الأمر يحتوي على رموز غير مسموحة.');
+  if (parts.some(x => /[;&|<>\x60\
+\\r]/.test(x))) throw new Error('هذا الأمر يحتوي على رموز غير مسموحة.');
   const root = await syncProject(payload?.files, payload?.folders);
   if (bin === 'node') return launch(findNode(), parts, root);
   return launchNpm(parts, root, bin);
@@ -150,7 +153,10 @@ function createWindow() {
       contextIsolation: true, nodeIntegration: false, sandbox: true, webSecurity: true
     }
   });
-  win.webContents.on('will-navigate', (event, url) => {\n    try { if (new URL(url).origin !== new URL(APP_URL).origin) event.preventDefault(); } catch { event.preventDefault(); }\n  });\n  win.webContents.setWindowOpenHandler(({ url }) => {
+  win.webContents.on('will-navigate', (event, url) => {
+    try { if (new URL(url).origin !== new URL(APP_URL).origin) event.preventDefault(); } catch { event.preventDefault(); }
+  });
+  win.webContents.setWindowOpenHandler(({ url }) => {
     if (url.startsWith('https://')) shell.openExternal(url);
     return { action: 'deny' };
   });
