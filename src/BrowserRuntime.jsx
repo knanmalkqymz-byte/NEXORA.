@@ -201,11 +201,7 @@ const BrowserRuntime = forwardRef(function BrowserRuntime({ files = [], folders 
     });
     const offExit = desktopBridge.onExit?.(info => {
       if (mountedRef.current) setStatus('stopped');
-      log(info?.stopped ? '\r
-[تم الإيقاف]\r
-' : '\r
-[انتهت العملية: ' + info?.code + ']\r
-');
+      log(info?.stopped ? '\\r\\n[تم الإيقاف]\\r\\n' : '\\r\\n[انتهت العملية: ' + info?.code + ']\\r\\n');
     });
     return () => { offOutput?.(); offFiles?.(); offExit?.(); };
   }, []);
