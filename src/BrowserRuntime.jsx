@@ -195,7 +195,7 @@ const BrowserRuntime = forwardRef(function BrowserRuntime({ files = [], folders 
     const offOutput = desktopBridge.onOutput?.(chunk => log(chunk));
     const offExit = desktopBridge.onExit?.(info => {
       if (mountedRef.current) setStatus('stopped');
-      log(info?.stopped ? '\\r\\n[تم الإيقاف]\\r\\n' : '\\r\\n[انتهت العملية: ' + info?.code + ']\\r\\n');
+      log(info?.stopped ? '\r\n[تم الإيقاف]\r\n' : '\r\n[انتهت العملية: ' + info?.code + ']\r\n');
     });
     return () => { offOutput?.(); offExit?.(); };
   }, []);
@@ -245,14 +245,14 @@ const BrowserRuntime = forwardRef(function BrowserRuntime({ files = [], folders 
       const text = value.trim();
       if (!text) return;
       setCommand('');
-      log('\\r\\n$ ' + text + '\\r\\n');
+      log('\r\n$ ' + text + '\r\n');
       setStatus('starting');
       try {
         await desktopBridge.runCommand({ command: text, files: latestFilesRef.current, folders: latestFoldersRef.current });
         setStatus('running');
       } catch (error) {
         setStatus('error');
-        log('[خطأ] ' + (error?.message || String(error)) + '\\r\\n');
+        log('[خطأ] ' + (error?.message || String(error)) + '\r\n');
       }
       return;
     }
@@ -272,13 +272,13 @@ const BrowserRuntime = forwardRef(function BrowserRuntime({ files = [], folders 
   async function run() {
     if (desktopBridge?.isDesktop) {
       setStatus('starting');
-      log('\\r\\n[تشغيل المشروع محلياً على Windows...]\\r\\n');
+      log('\r\n[تشغيل المشروع محلياً على Windows...]\r\n');
       try {
         await desktopBridge.runProject({ files: latestFilesRef.current, folders: latestFoldersRef.current });
         setStatus('running');
       } catch (error) {
         setStatus('error');
-        log('[خطأ] ' + (error?.message || String(error)) + '\\r\\n');
+        log('[خطأ] ' + (error?.message || String(error)) + '\r\n');
       }
       return;
     }
