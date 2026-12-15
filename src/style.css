@@ -320,3 +320,14 @@
   .layout>.assistant .welcome{display:none}
   .layout>.assistant .warning{font-size:8px}
 }
+
+/* Clear status text for authentication and recovery on all screen sizes */
+.nexora-auth-success{color:#8fdbb8!important;font-size:12px;line-height:1.8;text-align:center;background:#10251f;border:1px solid #285542;border-radius:9px;padding:10px;margin:0}
+.nexora-auth-note{color:#9aa8bd!important;font-size:11px;line-height:1.7;text-align:center;margin:0}
+@media(max-width:700px){
+  .nexora-auth-screen{padding:14px;overflow:auto}
+  .nexora-auth-card{width:min(100%,440px);max-height:calc(100dvh - 28px);overflow:auto;gap:11px;padding:20px;border-radius:18px}
+  .nexora-auth-card input{width:100%;min-height:48px;font-size:16px}
+  .nexora-auth-card .run{width:100%;min-height:46px}
+  .nexora-auth-switch{min-height:42px;font-size:13px}
+}
