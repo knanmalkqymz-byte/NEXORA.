@@ -47,7 +47,14 @@ const BrowserRuntime = forwardRef(function BrowserRuntime({ files = [], folders 
   const logRef = useRef(null);
   const watcherRef = useRef(null);
   const refreshTimerRef = useRef(null);
+  const syncQueueRef = useRef(Promise.resolve());
+  const syncVersionRef = useRef(0);
+  const pendingEditorSyncsRef = useRef(0);
+  const latestFilesRef = useRef(files);
+  const latestFoldersRef = useRef(folders);
   const onWorkspaceChangeRef = useRef(onWorkspaceChange);
+  latestFilesRef.current = files;
+  latestFoldersRef.current = folders;
   onWorkspaceChangeRef.current = onWorkspaceChange;
 
   const log = (line) => {
@@ -70,13 +77,25 @@ const BrowserRuntime = forwardRef(function BrowserRuntime({ files = [], folders 
     }
     for (const file of currentFiles || []) {
       if (!file.name || file.name.split('/').some(part => !part || part === '.' || part === '..')) continue;
-      await container.fs.writeFile(file.name, String(file.content ?? ''));
+      const nextContent = String(file.content ?? '');
+      try {
+        const existingBytes = await container.fs.readFile(file.name);
+        if (new TextDecoder().decode(existingBytes) === nextContent) continue;
+      } catch {
+        // The file does not exist yet; create it below.
+      }
+      await container.fs.writeFile(file.name, nextContent);
     }
   }
 
   async function refreshWorkspaceFromRuntime(container) {
     // WebContainer's filesystem resolves relative paths from the project working directory.
     // Passing container.workdir here prefixes the workdir twice (e.g. /home/project/home/project).
+    const scanVersion = syncVersionRef.current;
+    if (pendingEditorSyncsRef.current > 0) {
+      scheduleWorkspaceRefresh(container, 300);
+      return;
+    }
     const root = '.';
     const nextFiles = [];
     const nextFolders = [];
@@ -120,23 +139,38 @@ const BrowserRuntime = forwardRef(function BrowserRuntime({ files = [], folders 
 
     await walk(root);
 
-    // Never replace a non-empty editor workspace with an empty scan result.
-    // This protects all project files if the browser runtime returns an incomplete listing.
-    if (nextFiles.length === 0 && files.length > 0) {
-      log('تم تجاهل مزامنة فارغة لحماية ملفات المشروع. لم يتم حذف أي ملف من المحرر.');
+    // A terminal scan must never race an editor-to-runtime write. Discard stale scans.
+    if (pendingEditorSyncsRef.current > 0 || syncVersionRef.current !== scanVersion) {
+      scheduleWorkspaceRefresh(container, 300);
       return;
     }
+
+    const currentFiles = latestFilesRef.current || [];
+    if (nextFiles.length === 0 && currentFiles.length > 0) {
+      log('تم تجاهل قراءة فارغة لحماية ملفات المشروع. لم يتم حذف أي ملف.');
+      return;
+    }
+
+    // Do not echo unchanged data back into React and trigger another filesystem write.
+    const currentByName = new Map(currentFiles.map(file => [file.name, file]));
+    const hasFileChanges = nextFiles.some(file => {
+      const current = currentByName.get(file.name);
+      return !current || current.content !== file.content;
+    });
+    const currentFolders = new Set(latestFoldersRef.current || []);
+    const hasFolderChanges = nextFolders.some(folder => !currentFolders.has(folder));
+    if (!hasFileChanges && !hasFolderChanges) return;
 
     if (mountedRef.current) onWorkspaceChangeRef.current?.(nextFiles, nextFolders);
   }
 
-  function scheduleWorkspaceRefresh(container) {
+  function scheduleWorkspaceRefresh(container, delay = 350) {
     if (refreshTimerRef.current) window.clearTimeout(refreshTimerRef.current);
     refreshTimerRef.current = window.setTimeout(() => {
       refreshWorkspaceFromRuntime(container).catch(error => {
         log('تعذرت مزامنة ملفات الطرفية: ' + (error?.message || String(error)));
       });
-    }, 180);
+    }, delay);
   }
 
   function watchRuntimeWorkspace(container) {
@@ -145,9 +179,9 @@ const BrowserRuntime = forwardRef(function BrowserRuntime({ files = [], folders 
       // Watch from the current project directory using a relative path.
       const root = '.';
       watcherRef.current = container.fs.watch(root, { recursive: true }, () => {
-        scheduleWorkspaceRefresh(container);
+        scheduleWorkspaceRefresh(container, 350);
       });
-      scheduleWorkspaceRefresh(container);
+      scheduleWorkspaceRefresh(container, 500);
     } catch (error) {
       log('تعذر تفعيل مراقبة ملفات الطرفية: ' + (error?.message || String(error)));
     }
@@ -260,8 +294,25 @@ const BrowserRuntime = forwardRef(function BrowserRuntime({ files = [], folders 
   }
 
   useEffect(() => {
-    if (!containerRef.current || !shellRef.current) return;
-    syncFiles(containerRef.current, files, folders).catch(error => log('تعذرت مزامنة الملفات: ' + error.message));
+    const container = containerRef.current;
+    if (!container) return;
+
+    const version = ++syncVersionRef.current;
+    const filesSnapshot = files.map(file => ({ ...file }));
+    const foldersSnapshot = [...folders];
+    pendingEditorSyncsRef.current += 1;
+
+    // Serialize writes and skip obsolete snapshots so older keystrokes cannot
+    // finish after newer ones and restore stale file contents.
+    syncQueueRef.current = syncQueueRef.current.catch(() => {}).then(async () => {
+      if (version !== syncVersionRef.current) return;
+      await syncFiles(container, filesSnapshot, foldersSnapshot);
+    }).catch(error => {
+      log('تعذرت مزامنة الملفات: ' + (error?.message || String(error)));
+    }).finally(() => {
+      pendingEditorSyncsRef.current = Math.max(0, pendingEditorSyncsRef.current - 1);
+      if (pendingEditorSyncsRef.current === 0) scheduleWorkspaceRefresh(container, 350);
+    });
   }, [files, folders]);
 
   useEffect(() => {
