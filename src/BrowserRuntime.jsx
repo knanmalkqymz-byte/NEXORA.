@@ -75,7 +75,7 @@ const BrowserRuntime = forwardRef(function BrowserRuntime({ files = [], folders 
   }
 
   async function refreshWorkspaceFromRuntime(container) {
-    const root = (container.workdir || '/').replace(/\\/$/, '') || '/';
+    const root = (container.workdir || '/').replace(/\/+$/, '') || '/';
     const nextFiles = [];
     const nextFolders = [];
     const ignoredDirectories = new Set(['node_modules', '.git', '.npm', '.cache']);
@@ -132,7 +132,7 @@ const BrowserRuntime = forwardRef(function BrowserRuntime({ files = [], folders 
   function watchRuntimeWorkspace(container) {
     try {
       watcherRef.current?.close();
-      const root = (container.workdir || '/').replace(/\\/$/, '') || '/';
+      const root = (container.workdir || '/').replace(/\/+$/, '') || '/';
       watcherRef.current = container.fs.watch(root, { recursive: true }, () => {
         scheduleWorkspaceRefresh(container);
       });
