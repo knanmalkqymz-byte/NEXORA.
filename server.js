@@ -1,5 +1,7 @@
 import express from 'express';
 import cors from 'cors';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const app = express();
 const port = Number(process.env.PORT || 3000);
@@ -13,6 +15,10 @@ app.use(cors({
 }));
 app.use(express.json({ limit: '1mb' }));
 
+// Serve the Vite-built NEXORA interface from the same Render service.
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const distPath = path.join(__dirname, 'dist');
+
 app.get('/api/health', (_req, res) => {
   res.json({ ok: true, service: 'NEXORA API', aiConfigured: Boolean(process.env.AI_API_KEY) });
 });
@@ -23,7 +29,7 @@ app.post('/api/chat', async (req, res) => {
     return res.status(400).json({ error: 'اكتب سؤالك أولاً.' });
   }
   if (!process.env.AI_API_KEY) {
-    return res.status(503).json({ error: 'خدمة AI غير مربوطة بعد. أضف AI_API_KEY في متغيرات Railway.' });
+    return res.status(503).json({ error: 'خدمة AI غير مربوطة بعد. أضف AI_API_KEY في متغيرات Environment على Render.' });
   }
 
   const baseUrl = (process.env.AI_BASE_URL || 'https://api.openai.com/v1').replace(/\/$/, '');
@@ -54,6 +60,15 @@ app.post('/api/chat', async (req, res) => {
   } catch {
     return res.status(502).json({ error: 'تعذر الوصول إلى خدمة AI. تحقق من إعدادات الخادم.' });
   }
+});
+
+app.use(express.static(distPath));
+
+// Support client-side routes and serve the main app at '/'.
+app.get('*', (_req, res) => {
+  res.sendFile(path.join(distPath, 'index.html'), err => {
+    if (err) res.status(503).send('NEXORA interface is being built. Please try again shortly.');
+  });
 });
 
 app.listen(port, '0.0.0.0', () => {
