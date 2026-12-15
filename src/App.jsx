@@ -22,12 +22,14 @@ const monacoLanguage = (name='') => ({js:'javascript',jsx:'javascript',ts:'types
 
 export default function App(){
  const runtimeRef=useRef({});
+ const cloudSaveQueueRef=useRef(Promise.resolve());
+ const workspaceSnapshotRef=useRef(null);
  const [lang,setLang]=useState(savedWorkspace.lang || 'ar');
  const [page,setPage]=useState('editor');
  const [theme,setTheme]=useState(savedWorkspace.theme || 'dark');
  const [fontSize,setFontSize]=useState(savedWorkspace.fontSize || 13);
  const [wordWrap,setWordWrap]=useState(savedWorkspace.wordWrap ?? true);
- const [files,setFiles]=useState(Array.isArray(savedWorkspace.files) && savedWorkspace.files.length ? savedWorkspace.files : starterFiles);
+ const [files,setFiles]=useState(Array.isArray(savedWorkspace.files) ? savedWorkspace.files : starterFiles);
  const [folders,setFolders]=useState(Array.isArray(savedWorkspace.folders)?savedWorkspace.folders:[]);
  const [activeId,setActiveId]=useState(savedWorkspace.activeId ?? (savedWorkspace.files?.[0]?.id || 'welcome-readme'));
  const [newName,setNewName]=useState('');
@@ -74,7 +76,15 @@ export default function App(){
        if(!alive)return;
        if(row?.workspace){
          const w=row.workspace;
-         if(Array.isArray(w.files))setFiles(w.files);
+         if(Array.isArray(w.files)){
+           const localFiles=readWorkspace().files;
+           // Do not replace a populated local recovery copy with an accidentally empty cloud snapshot.
+           if(w.files.length>0 || !Array.isArray(localFiles) || localFiles.length===0){
+             setFiles(w.files);
+           }else{
+             console.warn('Cloud workspace is empty; preserving local project files.');
+           }
+         }
          if(Array.isArray(w.folders))setFolders(w.folders);
          if(w.activeId!==undefined)setActiveId(w.activeId);
          if(Array.isArray(w.messages))setMessages(w.messages);
@@ -115,17 +125,44 @@ export default function App(){
    return ()=>{alive=false;subscription.unsubscribe();};
  },[]);
  useEffect(()=>{try{localStorage.setItem(SERVER_STORAGE_KEY,serverUrl.trim());}catch{}},[serverUrl]);
+ const workspaceSnapshot={files,folders,activeId,messages,lang,theme,fontSize,wordWrap,savedAt:Date.now()};
+ workspaceSnapshotRef.current=workspaceSnapshot;
  useEffect(()=>{
-   const workspace={files,folders,activeId,messages,lang,theme,fontSize,wordWrap};
+   const persistLocal=()=>{
+     try{
+       if(workspaceSnapshotRef.current){
+         localStorage.setItem(STORAGE_KEY,JSON.stringify(workspaceSnapshotRef.current));
+       }
+     }catch{}
+   };
+   const onVisibilityChange=()=>{if(document.visibilityState==='hidden')persistLocal();};
+   window.addEventListener('pagehide',persistLocal);
+   document.addEventListener('visibilitychange',onVisibilityChange);
+   return ()=>{
+     window.removeEventListener('pagehide',persistLocal);
+     document.removeEventListener('visibilitychange',onVisibilityChange);
+   };
+ },[]);
+ useEffect(()=>{
+   const workspace=workspaceSnapshotRef.current;
    try{localStorage.setItem(STORAGE_KEY,JSON.stringify(workspace));}catch{setSaveState('error');return;}
    if(user&&supabase){
      if(!cloudReady)return;
      if(cloudLoadError){setSaveState('error');return;}
      setSaveState('syncing');
+     const savingUserId=user.id;
      const timer=window.setTimeout(async()=>{
-       const {error}=await supabase.from('nexora_workspaces').upsert({user_id:user.id,workspace,updated_at:new Date().toISOString()},{onConflict:'user_id'});
-       setSaveState(error?'error':'saved');
-     },700);
+       // Serialize cloud writes so slower older requests cannot overwrite newer edits.
+       cloudSaveQueueRef.current=cloudSaveQueueRef.current.catch(()=>{}).then(async()=>{
+         return supabase.from('nexora_workspaces').upsert({
+           user_id:savingUserId,
+           workspace,
+           updated_at:new Date().toISOString()
+         },{onConflict:'user_id'});
+       });
+       const {error}=await cloudSaveQueueRef.current;
+       if(user?.id===savingUserId)setSaveState(error?'error':'saved');
+     },450);
      return ()=>window.clearTimeout(timer);
    }
    setSaveState('saved');
