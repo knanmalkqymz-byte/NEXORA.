@@ -225,7 +225,29 @@ export default function App(){
    const paths=parts.map((_,i)=>parts.slice(0,i+1).join('/'));
    setFolders(v=>[...new Set([...v,...paths])]);setNewName('');setShowNew(false);setShowFiles(false);
  }
- function addTerminal(){const id='terminal-'+Date.now();setTerminals(v=>[...v,{id,name:'Terminal '+(v.length+1)}]);setActiveTerminal(id);}
+ function syncRuntimeWorkspace(runtimeFiles,runtimeFolders){
+    setFiles(current=>{
+      const currentByName=new Map(current.map(file=>[file.name,file]));
+      const next=runtimeFiles.map(file=>{
+        const existing=currentByName.get(file.name);
+        return {id:existing?.id ?? file.id,name:file.name,content:file.content};
+      });
+      const unchanged=current.length===next.length&&current.every((file,index)=>
+        file.id===next[index].id&&file.name===next[index].name&&file.content===next[index].content
+      );
+      return unchanged?current:next;
+    });
+    setFolders(current=>{
+      const next=[...new Set(runtimeFolders)].sort();
+      const previous=[...current].sort();
+      return previous.length===next.length&&previous.every((folder,index)=>folder===next[index])?current:next;
+    });
+  }
+  useEffect(()=>{
+    if(files.length&&!files.some(file=>file.id===activeId))setActiveId(files[0].id);
+    else if(!files.length&&activeId!==null)setActiveId(null);
+  },[files,activeId]);
+  function addTerminal(){const id='terminal-'+Date.now();setTerminals(v=>[...v,{id,name:'Terminal '+(v.length+1)}]);setActiveTerminal(id);}
  function removeTerminal(id){if(terminals.length===1){notify(t('يجب إبقاء نافذة Terminal واحدة على الأقل','Keep at least one terminal'));return;}setTerminals(v=>v.filter(x=>x.id!==id));if(activeTerminal===id)setActiveTerminal(terminals.find(x=>x.id!==id)?.id||'terminal-1');}
   function updateCode(value){setFiles(v=>v.map(f=>f.id===activeId?{...f,content:value}:f))}
  function download(){
@@ -312,7 +334,7 @@ export default function App(){
       <div className="blank-state"><div className="blank-icon"><Braces size={30}/></div><h2>{t('مساحة عملك جاهزة','Your workspace is ready')}</h2><p>{t('ابدأ بإنشاء ملف JavaScript أو JSON أو أي ملف تحتاجه.','Create a JavaScript, JSON, or any file you need to begin.')}</p><button className="run" onClick={()=>setShowNew(true)}><Plus size={15}/>{t('إنشاء أول ملف','Create your first file')}</button></div>}
     <section className="terminal-dock">
       <div className="terminal-tabs"><b><Terminal size={14}/> TERMINAL</b>{terminals.map(item=><button key={item.id} className={'terminal-tab '+(activeTerminal===item.id?'active':'')} onClick={()=>setActiveTerminal(item.id)}>{item.name}<span onClick={e=>{e.stopPropagation();removeTerminal(item.id)}}>×</span></button>)}<button className="terminal-add" onClick={addTerminal}><Plus size={14}/>{t('إنشاء Terminal جديد','New terminal')}</button></div>
-      {terminals.map(item=><div key={item.id} className="terminal-session" style={{display:activeTerminal===item.id?'block':'none'}}><BrowserRuntime ref={node=>{if(node)runtimeRef.current[item.id]=node;else delete runtimeRef.current[item.id];}} files={files} folders={folders}/></div>)}
+      {terminals.map(item=><div key={item.id} className="terminal-session" style={{display:activeTerminal===item.id?'block':'none'}}><BrowserRuntime ref={node=>{if(node)runtimeRef.current[item.id]=node;else delete runtimeRef.current[item.id];}} files={files} folders={folders} onWorkspaceChange={syncRuntimeWorkspace}/></div>)}
     </section>
     <footer>{active?languageFor(active.name):'NEXORA'}<span>UTF-8</span><span>{saveState==='saved'?t('تم الحفظ','Saved'):t('تعذر الحفظ','Save error')}</span><span> {files.length} {t('ملفات','files')} </span></footer>
    </main>
