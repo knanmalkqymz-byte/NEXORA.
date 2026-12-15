@@ -1,0 +1,26 @@
+name: Build NEXORA for Windows
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'desktop/**'
+      - 'package.json'
+      - '.github/workflows/build-windows.yml'
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm install
+      - run: npm run build
+      - run: npm run desktop:build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NEXORA-Windows-Installer
+          path: release/*.exe
+          if-no-files-found: error
