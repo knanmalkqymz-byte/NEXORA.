@@ -20,7 +20,7 @@ const HostedRuntime=forwardRef(function HostedRuntime({files=[],activeFileName='
   <div className="hosted-runtime-actions">
    <button className="run" onClick={run} disabled={busy}><Play size={14}/>{busy?'جارٍ التنفيذ...':'تشغيل 24/7'}</button>
    <button className="runtime-stop" onClick={stop} disabled={busy||!current}><Square size={13}/>إيقاف</button>
-   <button className="runtime-clear" onClick={run} disabled={busy||!current} title="إعادة تشغيل البوت" aria-label="إعادة تشغيل البوت"><RefreshCw size={13}/></button>
+   <button className="runtime-clear" onClick={run} disabled={busy||!activeFileName} title="إعادة تشغيل البوت" aria-label="إعادة تشغيل البوت"><RefreshCw size={13}/></button>
   </div>
   <div className="hosted-runtime-meta"><Cloud size={13}/>{loaded?(bots.length+' بوت يعمل في الاستضافة'):'جارٍ فحص الاستضافة...'}</div>
   {error&&<p className="hosted-runtime-error">{error}</p>}
