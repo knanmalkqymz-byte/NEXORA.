@@ -27,7 +27,6 @@ export default function App(){
  const hostedRuntimeRef=useRef(null);
  const editorRef=useRef(null);
  const cloudSaveQueueRef=useRef(Promise.resolve());
- const cloudSaveTimerRef=useRef(null);
  const saveRevisionRef=useRef(0);
  const workspaceSnapshotRef=useRef(null);
  const persistenceContextRef=useRef({user:null,cloudReady:false});
@@ -103,7 +102,7 @@ export default function App(){
          const cloudFiles=Array.isArray(w.files)?w.files:[];
          // Prefer the newest complete workspace snapshot so a recent local edit
          // is not overwritten by an older cloud copy after a quick refresh.
-         const useCache=Number(accountCache.savedAt||0)>Number(w.savedAt||0);
+         const useCache=Number(accountCache.savedAt||0)>=Number(w.savedAt||0);
          const chosenFiles=useCache&&cachedFiles.length?cachedFiles:cloudFiles.length?cloudFiles:cachedFiles;
          const cachedFolders=Array.isArray(accountCache.folders)?accountCache.folders:[];
          const cloudFolders=Array.isArray(w.folders)?w.folders:[];
@@ -396,27 +395,7 @@ async function signOut(){if(supabase)await supabase.auth.signOut();setUser(null)
     try{localStorage.setItem(workspaceStorageKey(persistenceContextRef.current.user?.id),JSON.stringify(snapshot));}
     catch{setSaveState('error');}
     setFiles(nextFiles);
-    if(cloudSaveTimerRef.current)window.clearTimeout(cloudSaveTimerRef.current);
-    cloudSaveTimerRef.current=window.setTimeout(()=>{
-      const context=persistenceContextRef.current;
-      const latest=workspaceSnapshotRef.current;
-      if(!context.user||!context.cloudReady||context.cloudLoadError||!supabase||!latest)return;
-      const workspace={...latest,files:latest.files.map(file=>({...file})),folders:[...latest.folders],messages:[...latest.messages]};
-      setSaveState('syncing');
-      const task=cloudSaveQueueRef.current.catch(()=>{}).then(async()=>{
-        const {error}=await supabase.from('nexora_workspaces').upsert({
-          user_id:context.user.id,workspace,updated_at:new Date().toISOString()
-        },{onConflict:'user_id'});
-        if(error)throw error;
-      });
-      cloudSaveQueueRef.current=task;
-      task.then(()=>{
-        if(workspace.savedAt===workspaceSnapshotRef.current?.savedAt){setCloudErrorDetail('');setSaveState('saved');}
-      }).catch(error=>{
-        console.error('Editor cloud save failed:',error);
-        if(workspace.savedAt===workspaceSnapshotRef.current?.savedAt){setCloudErrorDetail(error?.message||String(error));setSaveState('error');}
-      });
-    },650);
+
   }
  function download(){
    if(!active)return;
