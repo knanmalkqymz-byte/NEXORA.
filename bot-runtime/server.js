@@ -3,6 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
+import { builtinModules } from 'node:module';
 
 const PORT = Number(process.env.PORT || 3000);
 const DATA = process.env.DATA_DIR || '/data';
@@ -43,18 +44,47 @@ async function writeProject(files) {
 
 async function installDependencies() {
   const pkg=path.join(PROJECT,'package.json');
-  try{await fs.access(pkg);}catch{await fs.writeFile(pkg,JSON.stringify({name:'nexora-bot',version:'1.0.0',private:true},null,2));}
+  let manifest={name:'nexora-bot',version:'1.0.0',private:true};
+  try{manifest=JSON.parse(await fs.readFile(pkg,'utf8'));}catch{}
+  const builtins=new Set(builtinModules.flatMap(name=>[name,name.replace(/^node:/,'')]));
+  const discovered=new Set();
+  const scan=async dir=>{
+    for(const entry of await fs.readdir(dir,{withFileTypes:true})){
+      if(entry.name==='node_modules'||entry.name==='.git')continue;
+      const full=path.join(dir,entry.name);
+      if(entry.isDirectory()){await scan(full);continue;}
+      if(!/\.(?:js|mjs|cjs|jsx|ts|mts|cts|tsx)$/i.test(entry.name))continue;
+      const source=await fs.readFile(full,'utf8');
+      const patterns=[/\brequire\s*\(\s*['"]([^'"]+)['"]\s*\)/g,/\bimport\s*(?:[^'"]*?\sfrom\s*)?['"]([^'"]+)['"]/g,/\bexport\s+[^'"]*?\sfrom\s*['"]([^'"]+)['"]/g];
+      for(const pattern of patterns)for(const match of source.matchAll(pattern)){
+        const spec=match[1];if(!spec||spec.startsWith('.')||spec.startsWith('/')||spec.startsWith('#')||spec.startsWith('node:'))continue;
+        const parts=spec.split('/');const name=spec.startsWith('@')?parts.slice(0,2).join('/'):parts[0];
+        if(name&&!builtins.has(name))discovered.add(name);
+      }
+    }
+  };
+  await scan(PROJECT);
+  const dependencies={...(manifest.dependencies||{})};
+  const missing=[...discovered].filter(name=>!dependencies[name]);
+  if(missing.length){
+    manifest={...manifest,name:manifest.name||'nexora-bot',version:manifest.version||'1.0.0',private:true,dependencies:{...dependencies,...Object.fromEntries(missing.map(name=>[name,'latest']))}};
+    await fs.writeFile(pkg,JSON.stringify(manifest,null,2));
+    log('npm','المكتبات المكتشفة: '+missing.join(', '));
+  }else{
+    await fs.writeFile(pkg,JSON.stringify({...manifest,name:manifest.name||'nexora-bot',version:manifest.version||'1.0.0',private:true},null,2));
+  }
   const result=await new Promise(resolve=>{
     const child=spawn('npm',['install','--omit=dev','--no-audit','--no-fund'],{cwd:PROJECT,env:process.env,stdio:['ignore','pipe','pipe']});
-    let logs='';child.stdout.on('data',d=>{logs+=d;});child.stderr.on('data',d=>{logs+=d;});
-    const timer=setTimeout(()=>{child.kill('SIGKILL');resolve({code:124,logs:logs+'\\nانتهت مهلة تثبيت الحزم.'});},180000);
+    let logs='';
+    child.stdout.on('data',d=>{logs+=d;});
+    child.stderr.on('data',d=>{logs+=d;});
+    const timer=setTimeout(()=>{child.kill('SIGKILL');resolve({code:124,logs:logs+'\nانتهت مهلة تثبيت الحزم.'});},180000);
     child.on('close',code=>{clearTimeout(timer);resolve({code,logs});});
     child.on('error',error=>{clearTimeout(timer);resolve({code:1,logs:error.message});});
   });
-  for(const line of String(result.logs).split(/\\r?\\n/).filter(Boolean).slice(-80))log('npm',line);
+  for(const line of String(result.logs).split(/\r?\n/).filter(Boolean).slice(-80))log('npm',line);
   if(result.code!==0)throw new Error('فشل تثبيت الحزم. راجع سجلات NEXORA.');
 }
-
 async function ensureDependencies(){if(!depsPromise)depsPromise=installDependencies().catch(error=>{depsPromise=null;throw error;});await depsPromise;}
 
 async function startBot(entryFile) {
