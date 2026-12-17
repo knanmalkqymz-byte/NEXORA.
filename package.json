@@ -7,9 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "start": "node server.js",
-    "desktop:dev": "electron .",
-    "desktop:build": "electron-builder --win nsis"
+    "start": "node server.js"
   },
   "dependencies": {
     "@vitejs/plugin-react": "^4.3.4",
@@ -24,43 +22,5 @@
     "@webcontainer/api": "^1.6.4",
     "node": "^22.14.0",
     "npm": "^10.9.2"
-  },
-  "devDependencies": {
-    "electron": "^41.0.0",
-    "electron-builder": "^26.0.12"
-  },
-  "main": "desktop/main.cjs",
-  "build": {
-    "appId": "com.nexora.studio",
-    "productName": "NEXORA Studio",
-    "directories": {
-      "output": "release"
-    },
-    "files": [
-      "dist/**/*",
-      "desktop/**/*",
-      "node_modules/**/*",
-      "package.json"
-    ],
-    "win": {
-      "target": [
-        {
-          "target": "nsis",
-          "arch": [
-            "x64"
-          ]
-        }
-      ],
-      "artifactName": "NEXORA-Setup-${version}.${ext}"
-    },
-    "nsis": {
-      "oneClick": false,
-      "allowToChangeInstallationDirectory": true,
-      "createDesktopShortcut": true,
-      "createStartMenuShortcut": true
-    },
-    "asarUnpack": [
-      "node_modules/node/bin/**"
-    ]
   }
 }
