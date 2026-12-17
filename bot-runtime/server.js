@@ -1,8 +1,8 @@
 import http from 'node:http';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import crypto from 'node:crypto';
 import { spawn } from 'node:child_process';
+import { once } from 'node:events';
 
 const PORT = Number(process.env.PORT || 3000);
 const DATA = process.env.DATA_DIR || '/data';
@@ -12,6 +12,7 @@ const SECRET = process.env.BOT_CONTROL_SECRET || '';
 const MAX_BOTS = 4;
 const running = new Map();
 const output = new Map();
+let depsPromise = null;
 
 const json = (res, status, data) => { res.writeHead(status, {'content-type':'application/json; charset=utf-8','cache-control':'no-store'}); res.end(JSON.stringify(data)); };
 const readBody = req => new Promise((resolve,reject)=>{let body='';req.on('data',chunk=>{body+=chunk;if(body.length>8*1024*1024)reject(new Error('الملفات أكبر من الحد المسموح.'));});req.on('end',()=>{try{resolve(JSON.parse(body||'{}'));}catch{reject(new Error('بيانات JSON غير صالحة.'));}});req.on('error',reject);});
@@ -54,27 +55,30 @@ async function installDependencies() {
   if(result.code!==0)throw new Error('فشل تثبيت الحزم. راجع سجلات NEXORA.');
 }
 
+async function ensureDependencies(){if(!depsPromise)depsPromise=installDependencies().catch(error=>{depsPromise=null;throw error;});await depsPromise;}
+
 async function startBot(entryFile) {
   if(!safePath(entryFile)||! /\\.(?:js|mjs|cjs)$/i.test(entryFile))throw new Error('اختر ملف JavaScript صالحاً.');
   if(running.size>=MAX_BOTS&&!running.has(entryFile))throw new Error('الحد الأقصى 4 بوتات لكل مساحة تشغيل.');
   await fs.access(path.join(PROJECT,entryFile));
   if(running.has(entryFile))await stopBot(entryFile);
-  if(!running.size || !process.env.NEXORA_DEPS_READY)await installDependencies();
-  const child=spawn(process.execPath,[entryFile],{cwd:PROJECT,env:{...process.env,NODE_ENV:'production'},stdio:['ignore','pipe','pipe']});
+  await ensureDependencies();
+  const {BOT_CONTROL_SECRET,BOT_OWNER_ID,...botEnvironment}=process.env;
+  const child=spawn(process.execPath,[entryFile],{cwd:PROJECT,env:{...botEnvironment,NODE_ENV:'production'},stdio:['ignore','pipe','pipe']});
   running.set(entryFile,child);log(entryFile,'بدأ التشغيل في Railway.');
   child.stdout.on('data',d=>log(entryFile,d.toString()));
   child.stderr.on('data',d=>log(entryFile,d.toString()));
-  child.on('close',code=>{if(running.get(entryFile)===child)running.delete(entryFile);log(entryFile,'انتهت العملية. exit='+code);});
+  child.on('close',async code=>{if(running.get(entryFile)===child)running.delete(entryFile);log(entryFile,'انتهت العملية. exit='+code);const state=await readState();if((state.entries||[]).includes(entryFile))setTimeout(()=>startBot(entryFile).catch(error=>log(entryFile,'تعذرت إعادة التشغيل: '+error.message)),5000);});
   child.on('error',error=>{if(running.get(entryFile)===child)running.delete(entryFile);log(entryFile,'خطأ: '+error.message);});
   const state=await readState();state.entries=[...new Set([...(state.entries||[]),entryFile])];await writeState(state);
   return {entryFile,pid:child.pid,status:'running'};
 }
 
 async function stopBot(entryFile) {
-  const child=running.get(entryFile);
-  if(child){child.kill('SIGTERM');await new Promise(resolve=>setTimeout(resolve,800));if(running.get(entryFile)===child&&!child.killed)child.kill('SIGKILL');}
-  running.delete(entryFile);
   const state=await readState();state.entries=(state.entries||[]).filter(name=>name!==entryFile);await writeState(state);
+  const child=running.get(entryFile);
+  if(child){child.kill('SIGTERM');await Promise.race([once(child,'close'),new Promise(resolve=>setTimeout(resolve,2500))]);if(running.get(entryFile)===child)child.kill('SIGKILL');}
+  running.delete(entryFile);
   return {entryFile,status:'stopped'};
 }
 
@@ -83,7 +87,7 @@ async function route(req,res) {
   if(!SECRET||req.headers.authorization!=='Bearer '+SECRET)return json(res,401,{error:'غير مصرح.'});
   try{
     if(req.url==='/control/sync'&&req.method==='POST'){
-      const body=await readBody(req);await writeProject(body.files);return json(res,200,{ok:true,files:body.files.length});
+      const body=await readBody(req);await writeProject(body.files);depsPromise=null;return json(res,200,{ok:true,files:body.files.length});
     }
     if(req.url==='/control/start'&&req.method==='POST'){
       const body=await readBody(req);return json(res,200,await startBot(body.entryFile));
