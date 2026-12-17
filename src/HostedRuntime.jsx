@@ -17,14 +17,14 @@ const HostedRuntime=forwardRef(function HostedRuntime({files=[],activeFileName='
   <div className="hosted-runtime-title"><Server size={16}/><b>استضافة البوت 24/7</b><span className={current?'hosted-online':'hosted-offline'}>{current?'يعمل':'متوقف'}</span></div>
   <div className="hosted-runtime-file">{activeFileName||'لم يتم اختيار ملف'}</div>
   <div className="hosted-runtime-actions">
-   <button className="run" onClick={run} disabled={busy||!activeFileName}><Play size={14}/>{busy?'جارٍ التنفيذ...':'تشغيل 24/7'}</button>
+   <button className="run" onClick={run} disabled={busy}><Play size={14}/>{busy?'جارٍ التنفيذ...':'تشغيل 24/7'}</button>
    <button className="runtime-stop" onClick={stop} disabled={busy||!current}><Square size={13}/>إيقاف</button>
    <button className="runtime-clear" onClick={refresh} disabled={busy}><RefreshCw size={13}/></button>
   </div>
   <div className="hosted-runtime-meta"><Cloud size={13}/>{loaded?(bots.length+' بوت يعمل في الاستضافة'):'جارٍ فحص الاستضافة...'}</div>
   {error&&<p className="hosted-runtime-error">{error}</p>}
   <pre className="hosted-runtime-logs">{logs.length?logs.join(''):'سجلات التشغيل ستظهر هنا.'}</pre>
-  <small>اكتب التوكن داخل ملف البوت كما اعتدت، ثم اختر الملف واضغط تشغيل. يستمر التشغيل بعد إغلاق الموقع، والحد الحالي 4 ملفات لكل حساب.</small>
+  <small>ملفاتك، بما فيها كود البوت، تُحفظ تلقائياً في مساحة عمل حسابك. اختر ملفاً بامتداد .js أو .mjs أو .cjs لتشغيله. يستمر التشغيل بعد إغلاق الموقع، والحد الحالي 4 ملفات لكل حساب.</small>
  </section>;
 });
 export default HostedRuntime;
