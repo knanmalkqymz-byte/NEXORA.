@@ -371,3 +371,5 @@
 .hosted-token-input:focus{border-color:#8d7be4}
 .hosted-token-save{min-height:34px;padding:7px 10px;border:1px solid #4d4771;border-radius:7px;background:#292343;color:#ddd5ff;font-size:10px;cursor:pointer}
 .hosted-token-save:disabled{opacity:.45;cursor:not-allowed}
+
+.hosted-runtime-success{margin:0;padding:9px;border:1px solid #285542;border-radius:7px;background:#10251f;color:#8fdbb8;font-size:10px;line-height:1.6;overflow-wrap:anywhere}
