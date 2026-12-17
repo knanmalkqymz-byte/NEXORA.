@@ -26,7 +26,7 @@ async function verifyUser(req){
  const user=await r.json();if(!user?.id)throw new Error('تعذر التحقق من حسابك.');return user;
 }
 async function railway(query,variables){
- const token=process.env.RAILWAY_TOKEN||process.env.RAILWAY_API_TOKEN;
+ const token=process.env.RAILWAY_API_TOKEN||process.env.RAILWAY_TOKEN;
  if(!token)throw new Error('استضافة البوتات تحتاج ربط Railway API Token مرة واحدة في متغيرات خدمة nexora-web.');
  const r=await fetch('https://backboard.railway.com/graphql/v2',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({query,variables})});
  const data=await r.json().catch(()=>({}));
@@ -78,7 +78,7 @@ function validateBotFiles(files,entryFile){
  if(!clean.some(file=>file.name===entryFile))throw new Error('الملف المحدد غير موجود في المشروع.');
  return clean;
 }
-app.get('/api/health',(_req,res)=>res.json({online:true,name:'NEXORA SERVER',service:'NEXORA API',runtime:'node',interfaceReady:interfaceMode!=='not-ready',interfaceMode,executionReady:Boolean(process.env.RAILWAY_TOKEN||process.env.RAILWAY_API_TOKEN)}));
+app.get('/api/health',(_req,res)=>res.json({online:true,name:'NEXORA SERVER',service:'NEXORA API',runtime:'node',interfaceReady:interfaceMode!=='not-ready',interfaceMode,executionReady:Boolean(process.env.RAILWAY_API_TOKEN||process.env.RAILWAY_TOKEN)}));
 
 app.post('/api/bots/start',async(req,res)=>{
  try{const user=await verifyUser(req),{entryFile}=req.body||{},files=validateBotFiles(req.body?.files,entryFile);
