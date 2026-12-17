@@ -3,7 +3,7 @@ import BrowserRuntime from './BrowserRuntime.jsx';
 import HostedRuntime from './HostedRuntime.jsx';
 import Editor from '@monaco-editor/react';
 import { supabase } from './supabase.js';
-import { Bot, Braces, ChevronDown, Code2, FileCode2, FileJson, FilePlus2, FileText, Folder, FolderOpen, Languages, Play, Plus, Save, Send, Search, Settings2, Sparkles, Terminal, X, Zap, Trash2 } from 'lucide-react';
+import { Bot, Braces, Check, ChevronDown, Code2, ExternalLink, FileCode2, FileJson, FilePlus2, FileText, Folder, FolderOpen, Languages, Menu, Play, Plus, Save, Send, Search, Settings2, Sparkles, Square, Terminal, X, Zap, Trash2 } from 'lucide-react';
 
 const starterFiles = [{id:'welcome-readme',name:'README.md',content:'# SHADOW CODE Studio\\n\\nمرحباً بك! أنشئ ملفاتك من المستكشف، واكتب طلبك إلى SHADOW CODE AI ليقوم بإنشاء الملفات وتعديلها داخل مساحة العمل.\\n'}];
 const STORAGE_KEY = 'nexora.workspace.v1';
@@ -77,6 +77,7 @@ export default function App(){
  const [confirmNewPassword,setConfirmNewPassword]=useState('');
  const [resetBusy,setResetBusy]=useState(false);
  const [showFiles,setShowFiles]=useState(false);
+ const [mobileSelectedFileId,setMobileSelectedFileId]=useState(null);
  const [showMobileMenu,setShowMobileMenu]=useState(false);
  const ar=lang==='ar',t=(a,b)=>ar?a:b;
  useEffect(()=>{
@@ -565,6 +566,7 @@ async function signOut(){if(supabase)await supabase.auth.signOut();setUser(null)
    <button onClick={()=>{addTerminal();setShowMobileMenu(false)}}><Terminal size={18}/><span>{t('Terminal جديد','New terminal')}</span></button>
    <button onClick={()=>{setPage(page==='settings'?'editor':'settings');setShowMobileMenu(false)}}><Settings2 size={18}/><span>{t('الإعدادات','Settings')}</span></button>
    <button onClick={()=>{setLang(ar?'en':'ar');setShowMobileMenu(false)}}><Languages size={18}/><span>{ar?'English':'العربية'}</span></button>
+   <a className="mobile-server-link" href="https://discord.gg/Raka8B3MT" target="_blank" rel="noreferrer"><ExternalLink size={18}/><span>{t('سيرفر الدعم','Support server')}</span></a>
    {user&&<button onClick={()=>{signOut();setShowMobileMenu(false)}}><X size={18}/><span>{t('تسجيل الخروج','Sign out')}</span></button>}
   </nav></div>}
   <div className="layout">
@@ -588,7 +590,7 @@ async function signOut(){if(supabase)await supabase.auth.signOut();setUser(null)
      </div><div className="settings-note">{t('بعض الخيارات تحفظ داخل جلسة المتصفح فقط في هذه النسخة.','Some preferences are kept only for this browser session in this version.')}</div>
     </section>
     <div className="tab">
-     <button className="mobile-files" onClick={()=>setShowFiles(v=>!v)} aria-label={t('قائمة الملفات','File list')} aria-expanded={showFiles}><FolderOpen size={16}/><span>{t('الملفات','Files')}</span></button>
+     <button className="mobile-files" onClick={()=>{setMobileSelectedFileId(null);setShowFiles(v=>!v)}} aria-label={t('قائمة الملفات','File list')} aria-expanded={showFiles}><Menu size={17}/></button>
      {active ? <><FileCode2 size={15}/>{active.name}</> : <><Code2 size={15}/>{t('محرر فارغ','Empty editor')}</>}
      <span className="spacer"/>
      <button className="small" disabled={!active} onClick={download}><Save size={15}/></button>
@@ -597,14 +599,14 @@ async function signOut(){if(supabase)await supabase.auth.signOut();setUser(null)
     {showFiles&&<><button type="button" className="mobile-file-backdrop" onClick={()=>setShowFiles(false)} aria-label={t('إغلاق قائمة الملفات','Close file list')}/><div className="mobile-file-list">
       <div className="mobile-file-heading"><b><FolderOpen size={15}/>{t('ملفات المشروع','PROJECT FILES')}</b><button onClick={()=>{setNewName('');setShowNew(true)}}><FilePlus2 size={16}/></button><button onClick={()=>{setNewName('');setShowFolderModal(true)}}><Folder size={16}/></button><button onClick={()=>setShowFiles(false)}><X size={16}/></button></div>
       {folders.map(folder=><div className="mobile-file-entry folder-entry" key={'folder-'+folder}><Folder size={15}/><span>{folder}</span></div>)}
-      {files.map(f=>{const Icon=iconFor(f.name);return <button className={'mobile-file-entry '+(activeId===f.id?'selected':'')} key={f.id} onClick={()=>{setActiveId(f.id);setShowFiles(false)}}><Icon size={15}/><span>{f.name}</span></button>})}
+      {files.map(f=>{const Icon=iconFor(f.name);const selected=mobileSelectedFileId===f.id;return <button className={'mobile-file-entry '+(selected?'selected':'')} key={f.id} onClick={()=>{if(selected){setActiveId(f.id);setShowFiles(false);setMobileSelectedFileId(null)}else setMobileSelectedFileId(f.id)}}><Icon size={15}/><span>{f.name}</span>{selected&&<Check className="mobile-file-check" size={17}/>}</button>})}
       {!files.length&&!folders.length&&<p className="mobile-empty">{t('لا توجد ملفات بعد','No files yet')}</p>}
     </div></>}
     <div className="crumb">{active ? active.name.split('/').join('　›　') : t('ابدأ بإنشاء ملف جديد','Create a file to get started')}<span>{active?languageFor(active.name):'SHADOW CODE'}</span></div>
     {active ? <div className="editor monaco-editor-wrap"><Editor height="100%" language={monacoLanguage(active.name)} theme={theme==='light'?'light':'vs-dark'} value={active.content} onChange={value=>updateCode(value ?? '')} onMount={(editor,monaco)=>{editorRef.current=editor;editor.onDidBlurEditorWidget(()=>saveWorkspaceNow());editor.addCommand(monaco.KeyMod.CtrlCmd|monaco.KeyCode.KeyS,()=>saveWorkspaceNow());}} options={{fontSize, minimap:{enabled:true}, wordWrap:wordWrap?'on':'off', automaticLayout:true, tabSize:2, scrollBeyondLastLine:false, padding:{top:12}, fontFamily:"'IBM Plex Mono', monospace", smoothScrolling:true, cursorBlinking:'smooth', renderLineHighlight:'all', contextmenu:true, selectionClipboard:true, readOnly:false, copyWithSyntaxHighlighting:false}} /></div> :
       <div className="blank-state"><div className="blank-icon"><Braces size={30}/></div><h2>{t('مساحة عملك جاهزة','Your workspace is ready')}</h2><p>{t('ابدأ بإنشاء ملف JavaScript أو JSON أو أي ملف تحتاجه.','Create a JavaScript, JSON, or any file you need to begin.')}</p><button className="run" onClick={()=>setShowNew(true)}><Plus size={15}/>{t('إنشاء أول ملف','Create your first file')}</button></div>}
     <section className="terminal-dock">
-      <div className="terminal-tabs"><b><Terminal size={14}/> TERMINAL</b>{terminals.map(item=><button key={item.id} className={'terminal-tab '+(activeTerminal===item.id?'active':'')} onClick={()=>setActiveTerminal(item.id)}>{item.name}<span onClick={e=>{e.stopPropagation();removeTerminal(item.id)}}>×</span></button>)}<button className="terminal-add" onClick={addTerminal}><Plus size={14}/>{t('إنشاء Terminal جديد','New terminal')}</button></div>
+      <div className="terminal-tabs"><b><Terminal size={14}/> TERMINAL</b><span className="mobile-active-file">{active?.name||t('اختر ملفاً','Select a file')}</span><div className="mobile-control-actions"><button className="mobile-control-run" onClick={()=>hostedRuntimeRef.current?.run()} disabled={!active?.name}><Play size={13}/>{t('تشغيل','Run')}</button><button className="mobile-control-stop" onClick={()=>hostedRuntimeRef.current?.stop()} disabled={!active?.name}><Square size={12}/>{t('إيقاف','Stop')}</button></div>{terminals.map(item=><button key={item.id} className={'terminal-tab '+(activeTerminal===item.id?'active':'')} onClick={()=>setActiveTerminal(item.id)}>{item.name}<span onClick={e=>{e.stopPropagation();removeTerminal(item.id)}}>×</span></button>)}<button className="terminal-add" onClick={addTerminal}><Plus size={14}/>{t('إنشاء Terminal جديد','New terminal')}</button></div>
       {terminals.map(item=><div key={item.id} className="terminal-session" style={{display:activeTerminal===item.id?'block':'none'}}><BrowserRuntime ref={node=>{if(node)runtimeRef.current[item.id]=node;else delete runtimeRef.current[item.id];}} files={files} folders={folders} activeFileName={active?.name||""} onWorkspaceChange={syncRuntimeWorkspace}/></div>)}
     </section>
     <footer>{active?languageFor(active.name):'SHADOW CODE'}<span>UTF-8</span><span>{saveState==='saved'?t('تم الحفظ','Saved'):saveState==='syncing'?t('جارٍ الحفظ...','Saving...'):t('تعذر الحفظ','Save error')}</span><span> {files.length} {t('ملفات','files')} </span></footer>
