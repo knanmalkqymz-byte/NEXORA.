@@ -58,7 +58,7 @@ async function installDependencies() {
 async function ensureDependencies(){if(!depsPromise)depsPromise=installDependencies().catch(error=>{depsPromise=null;throw error;});await depsPromise;}
 
 async function startBot(entryFile) {
-  if(!safePath(entryFile)||! /\\.(?:js|mjs|cjs)$/i.test(entryFile))throw new Error('اختر ملف JavaScript صالحاً.');
+  if(!safePath(entryFile)||! /\.(?:js|mjs|cjs)$/i.test(entryFile))throw new Error('اختر ملف JavaScript صالحاً.');
   if(running.size>=MAX_BOTS&&!running.has(entryFile))throw new Error('الحد الأقصى 4 بوتات لكل مساحة تشغيل.');
   await fs.access(path.join(PROJECT,entryFile));
   if(running.has(entryFile))await stopBot(entryFile);
