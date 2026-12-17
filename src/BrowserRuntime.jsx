@@ -276,11 +276,12 @@ const BrowserRuntime = forwardRef(function BrowserRuntime({ files = [], folders 
   }
 
   async function run() {
-    const normalizeName = value => String(value || '').trim().replace(/\\\\/g, '/').replace(/^(?:\\.\\/)+/, '').replace(/\\/{2,}/g, '/');
+    const normalizeName = value => { let name = String(value || '').trim().split('\\').join('/'); while (name.startsWith('./')) name = name.slice(2); while (name.includes('//')) name = name.replaceAll('//', '/'); return name; };
     const activeName = normalizeName(activeFileName).toLowerCase();
     const selected = latestFilesRef.current.find(file => normalizeName(file.name).toLowerCase() === activeName);
     if (!selected) { log('اختر الملف الذي تريد تشغيله أولاً من قائمة الملفات.'); return; }
-    if (!/\\.(?:mjs|cjs|js)$/i.test(selected.name)) { log('الملف المحدد ليس ملف JavaScript قابلاً للتشغيل. اختر ملفاً بصيغة .js أو .mjs أو .cjs.'); return; }
+    const lowerName = String(selected.name || '').toLowerCase();
+    if (!['.js', '.mjs', '.cjs'].some(ext => lowerName.endsWith(ext))) { log('الملف المحدد ليس ملف JavaScript قابلاً للتشغيل. اختر ملفاً بصيغة .js أو .mjs أو .cjs.'); return; }
     if (!String(selected.content || '').trim()) { log('الملف المحدد فارغ (' + selected.name + '). أضف الكود أولاً.'); return; }
     if (desktopBridge?.isDesktop) {
       setStatus('starting');
