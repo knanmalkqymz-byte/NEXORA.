@@ -511,7 +511,7 @@ async function signOut(){if(supabase)await supabase.auth.signOut();setUser(null)
  return <div className={'app '+(theme==='light'?'light-theme':'')} dir={ar?'rtl':'ltr'}>
   <header>
    <div className="brand"><span className="logo"><Zap size={20}/></span><div><b>SHADOW CODE</b><small>STUDIO</small></div></div>
-   <div className="mobile-bot-toolbar"><b className="mobile-bot-name">{active?.name||t("اختر ملف البوت","Select bot file")}</b><button className="mobile-run" onClick={()=>hostedRuntimeRef.current?.run()} disabled={!active?.name}><Play size={14}/></button><button className="mobile-stop" onClick={()=>hostedRuntimeRef.current?.stop()} disabled={!active?.name}><Square size={13}/></button><button className="mobile-restart" onClick={()=>hostedRuntimeRef.current?.run()} disabled={!active?.name}><RefreshCw size={14}/></button></div>
+   <div className="mobile-bot-toolbar"><b className="mobile-bot-name">{active?.name||t("اختر ملف البوت","Select bot file")}</b><button className="mobile-nav-button" onClick={()=>setPage("files")} aria-label={t("الملفات","Files")}><FolderOpen size={15}/></button><button className="mobile-nav-button" onClick={()=>setPage("dashboard")} aria-label={t("لوحة التحكم","Dashboard")}><Settings2 size={15}/></button><button className="mobile-nav-button" onClick={()=>setPage("editor")} aria-label={t("المحرر","Editor")}><Code2 size={15}/></button><button className="mobile-run" onClick={()=>hostedRuntimeRef.current?.run()} disabled={!active?.name}><Play size={14}/></button><button className="mobile-stop" onClick={()=>hostedRuntimeRef.current?.stop()} disabled={!active?.name}><Square size={13}/></button><button className="mobile-restart" onClick={()=>hostedRuntimeRef.current?.run()} disabled={!active?.name}><RefreshCw size={14}/></button></div>
    <div className="project"><Folder size={15}/>{t('مشروع جديد','New project')}<ChevronDown size={14}/></div>
    <div className="spacer"/>
    <span className="online">● {user?t('حفظ سحابي تلقائي','Cloud auto-save'):t('حفظ تلقائي محلي','Auto-saved locally')}</span>{user&&<button className="ghost" onClick={signOut}>{t('تسجيل الخروج','Sign out')}</button>}
@@ -574,14 +574,14 @@ async function signOut(){if(supabase)await supabase.auth.signOut();setUser(null)
   <div className="layout">
    <aside className="rail"><FolderOpen/><Braces/><Code2/></aside>
    <aside className="files">
-    <div className="section">{t('المستكشف','EXPLORER')}<div className="explorer-actions"><button className="small" onClick={()=>{setNewName('');setShowNew(true)}} title={t('ملف جديد','New file')}><FilePlus2 size={14}/></button><button className="small" onClick={()=>{setNewName('');setShowFolderModal(true)}} title={t('مجلد جديد','New folder')}><FolderOpen size={14}/></button></div></div>
+    <div className="section">{t('المستكشف','EXPLORER')}<button className="mobile-files-back" onClick={()=>setPage('editor')}><Code2 size={14}/>{t('العودة للمحرر','Back to editor')}</button><div className="explorer-actions"><button className="small" onClick={()=>{setNewName('');setShowNew(true)}} title={t('ملف جديد','New file')}><FilePlus2 size={14}/></button><button className="small" onClick={()=>{setNewName('');setShowFolderModal(true)}} title={t('مجلد جديد','New folder')}><FolderOpen size={14}/></button></div></div>
     <b className="workspace">⌄ {t('مساحة العمل','WORKSPACE')}</b>
     {folders.map(folder=><div className="file-row" key={'folder-'+folder}><span className="file folder-entry" style={{paddingInlineStart:8+(folder.split('/').length-1)*12}}><Folder size={15}/>{folder}</span><button className="delete-file" title={t('حذف المجلد','Delete folder')} onClick={()=>{setFolders(v=>v.filter(x=>x!==folder&&!x.startsWith(folder+'/')));setFiles(v=>v.filter(x=>!x.name.startsWith(folder+'/')));if(active&&active.name.startsWith(folder+'/'))setActiveId(null)}}><Trash2 size={13}/></button></div>)}
     {files.length===0 && folders.length===0 ? <div className="empty-files">{t('لا توجد ملفات بعد','No files yet')}<button onClick={()=>setShowNew(true)}><Plus size={13}/>{t('إنشاء ملف','Create file')}</button></div> :
       files.map(f=>{const Icon=iconFor(f.name);return <div className="file-row" key={f.id}><button className={'file '+(activeId===f.id?'chosen':'')} style={{paddingInlineStart:8+(f.name.split('/').length-1)*12}} onClick={()=>{setActiveId(f.id);setShowFiles(false)}}><Icon size={15}/>{f.name}</button><button className="delete-file" title={t('حذف','Delete')} onClick={()=>{setFiles(v=>v.filter(x=>x.id!==f.id));if(activeId===f.id)setActiveId(null)}}><Trash2 size={13}/></button></div>})}
     <div className="safe">◇ {t('حفظ تلقائي على هذا الجهاز','Auto-save on this device')}</div>
    </aside>
-   <main className={page==='settings'?'settings-view':''}>
+   <main className={page==='settings'?'settings-view':page==='dashboard'?'dashboard-view':page==='files'?'files-view':'editor-view'}>
     <section className="settings-page">
      <div className="settings-heading"><div><span className="settings-kicker">SHADOW CODE STUDIO</span><h2>{t('الإعدادات','Settings')}</h2><p>{t('خصص بيئة البرمجة حسب احتياجك','Customize your coding environment')}</p></div><button className="ghost" onClick={()=>setPage('editor')}><Code2 size={15}/>{t('العودة للمحرر','Back to editor')}</button></div>
      <div className="settings-grid">
@@ -592,7 +592,7 @@ async function signOut(){if(supabase)await supabase.auth.signOut();setUser(null)
      </div><div className="settings-note">{t('بعض الخيارات تحفظ داخل جلسة المتصفح فقط في هذه النسخة.','Some preferences are kept only for this browser session in this version.')}</div>
     </section>
     <div className="tab">
-     <button className="mobile-files" onClick={()=>{setMobileSelectedFileId(null);setShowFiles(v=>!v)}} aria-label={t('قائمة الملفات','File list')} aria-expanded={showFiles}><Menu size={17}/><span>{t('الملفات','Files')}</span></button>
+     <button className="mobile-files" onClick={()=>setPage('files')} aria-label={t('قائمة الملفات','File list')} aria-expanded={showFiles}><Menu size={17}/><span>{t('الملفات','Files')}</span></button>
      {active ? <><FileCode2 size={15}/>{active.name}</> : <><Code2 size={15}/>{t('محرر فارغ','Empty editor')}</>}
      <span className="spacer"/>
      <button className="small" disabled={!active} onClick={download}><Save size={15}/></button>
