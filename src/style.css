@@ -516,3 +516,11 @@
  .mobile-file-entry .mobile-file-checkbox.checked{border-color:#8b78e7;background:#6754c5}
  .mobile-file-entry.selected{background:#292443;color:#fff}
 }
+
+
+@media(max-width:700px){
+ .mobile-bot-toolbar{gap:5px;max-width:100%;flex-wrap:wrap}
+ .mobile-nav-button{display:flex;align-items:center;justify-content:center;width:auto;min-width:0;height:32px;padding:0 9px;font-size:11px;white-space:nowrap}
+ .mobile-run,.mobile-stop,.mobile-restart{width:auto!important;min-width:0!important;height:32px!important;padding:0 8px!important;font-size:11px!important;white-space:nowrap}
+ .mobile-server-top{display:flex;align-items:center;justify-content:center;width:auto!important;height:32px;padding:0 10px;font-size:12px;white-space:nowrap}
+}
