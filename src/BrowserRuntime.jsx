@@ -276,7 +276,9 @@ const BrowserRuntime = forwardRef(function BrowserRuntime({ files = [], folders 
   }
 
   async function run() {
-    const selected = activeFileName ? latestFilesRef.current.find(file => file.name === activeFileName) : null;
+    const normalizeName = value => String(value || '').trim().replace(/\\\\/g, '/').replace(/^(?:\\.\\/)+/, '').replace(/\\/{2,}/g, '/');
+    const activeName = normalizeName(activeFileName).toLowerCase();
+    const selected = latestFilesRef.current.find(file => normalizeName(file.name).toLowerCase() === activeName);
     if (!selected) { log('اختر الملف الذي تريد تشغيله أولاً من قائمة الملفات.'); return; }
     if (!/\\.(?:mjs|cjs|js)$/i.test(selected.name)) { log('الملف المحدد ليس ملف JavaScript قابلاً للتشغيل. اختر ملفاً بصيغة .js أو .mjs أو .cjs.'); return; }
     if (!String(selected.content || '').trim()) { log('الملف المحدد فارغ (' + selected.name + '). أضف الكود أولاً.'); return; }
