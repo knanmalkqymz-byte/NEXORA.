@@ -36,7 +36,7 @@ function toTree(files, folders = []) {
   return tree;
 }
 
-const BrowserRuntime = forwardRef(function BrowserRuntime({ files = [], folders = [], onWorkspaceChange }, ref) {
+const BrowserRuntime = forwardRef(function BrowserRuntime({ files = [], folders = [], activeFileName = '', onWorkspaceChange }, ref) {
   const [status, setStatus] = useState('idle');
   const [logs, setLogs] = useState(['NEXORA Terminal جاهز. اكتب أمراً للبدء.']);
   const [command, setCommand] = useState('');
@@ -276,11 +276,15 @@ const BrowserRuntime = forwardRef(function BrowserRuntime({ files = [], folders 
   }
 
   async function run() {
+    const selected = activeFileName ? latestFilesRef.current.find(file => file.name === activeFileName) : null;
+    if (!selected) { log('اختر الملف الذي تريد تشغيله أولاً من قائمة الملفات.'); return; }
+    if (!/\\.(?:mjs|cjs|js)$/i.test(selected.name)) { log('الملف المحدد ليس ملف JavaScript قابلاً للتشغيل. اختر ملفاً بصيغة .js أو .mjs أو .cjs.'); return; }
+    if (!String(selected.content || '').trim()) { log('الملف المحدد فارغ (' + selected.name + '). أضف الكود أولاً.'); return; }
     if (desktopBridge?.isDesktop) {
       setStatus('starting');
-      log('\\r\\n[تشغيل المشروع محلياً على Windows...]\\r\\n');
+      log('\\r\\n[تشغيل الملف: ' + selected.name + ']\\r\\n');
       try {
-        await desktopBridge.runProject({ files: latestFilesRef.current, folders: latestFoldersRef.current });
+        await desktopBridge.runProject({ files: latestFilesRef.current, folders: latestFoldersRef.current, entryFile: selected.name });
         setStatus('running');
       } catch (error) {
         setStatus('error');
@@ -290,31 +294,10 @@ const BrowserRuntime = forwardRef(function BrowserRuntime({ files = [], folders 
     }
     try {
       const shell = await ensureShell();
-      const packageFile = files.find(file => file.name === 'package.json');
-      let packageData = {};
-      if (packageFile) {
-        try { packageData = JSON.parse(packageFile.content || '{}'); }
-        catch { throw new Error('ملف package.json يحتوي على JSON غير صالح.'); }
-      }
-      const sourceExtensions = /\\.(?:mjs|cjs|js|jsx|ts|tsx|py|html)$/i;
-      const sourceFiles = files.filter(file => sourceExtensions.test(file.name));
-      const hasSourceCode = sourceFiles.some(file => String(file.content || '').trim().length > 0);
-
-      if (!hasSourceCode) {
-        const emptyEntry = sourceFiles[0]?.name || 'index.js';
-        log('ملف التشغيل فارغ (' + emptyEntry + '). أضف الكود أولاً، ولم يتم حذف أو تغيير أي ملف.');
-        return;
-      }
-
-      const hasIndex = files.some(file => file.name === 'index.js' && String(file.content || '').trim());
-      const target = packageData.scripts?.start ? 'npm start' : hasIndex ? 'node index.js' : '';
-      if (!target) {
-        log('لم أجد ملف تشغيل يحتوي على كود. أنشئ index.js واكتب الكود داخله، أو أضف أمر start في package.json.');
-        return;
-      }
       await syncFiles(containerRef.current);
-      // Let the interactive shell echo the command once, just like a normal VS Code terminal.
-      await writeShellInput(shell, target + '\n');
+      const quotedFile = "'" + selected.name.replace(/'/g, "'\\''") + "'";
+      log('\\r\\n[تشغيل الملف: ' + selected.name + ']\\r\\n');
+      await writeShellInput(shell, 'node ' + quotedFile + '\\n');
     } catch (error) {
       setStatus('error');
       log('تعذر التشغيل: ' + (error?.message || String(error)));
