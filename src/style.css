@@ -373,3 +373,31 @@
 .hosted-token-save:disabled{opacity:.45;cursor:not-allowed}
 
 .hosted-runtime-success{margin:0;padding:9px;border:1px solid #285542;border-radius:7px;background:#10251f;color:#8fdbb8;font-size:10px;line-height:1.6;overflow-wrap:anywhere}
+
+
+/* iPhone/iPad touch editing, native selection and comfortable full-screen workspace */
+@media (max-width:700px){
+  .app{height:100dvh;min-height:100dvh;padding-bottom:env(safe-area-inset-bottom)}
+  header{padding-top:env(safe-area-inset-top);height:calc(54px + env(safe-area-inset-top));min-height:calc(54px + env(safe-area-inset-top))}
+  .layout{height:calc(100dvh - 54px - env(safe-area-inset-top));}
+  .layout>main{min-height:0;display:flex;flex-direction:column}
+  .monaco-editor-wrap,.monaco-editor-wrap>section{min-height:0!important;flex:1 1 auto}
+  .monaco-editor,.monaco-editor .overflow-guard,.monaco-editor .monaco-scrollable-element{touch-action:pan-x pan-y}
+  .monaco-editor textarea.inputarea,.monaco-editor .view-lines,.monaco-editor .view-line{
+    -webkit-user-select:text!important;user-select:text!important;
+    -webkit-touch-callout:default!important;touch-action:manipulation;
+  }
+  .monaco-editor textarea.inputarea{font-size:16px!important}
+  .terminal-dock{flex:0 0 105px;min-height:105px;max-height:105px}
+  .layout>.assistant{flex-basis:20%;height:20%;min-height:100px;max-height:24%;}
+  .hosted-runtime{overflow:auto;max-height:100%;}
+  .hosted-runtime-logs{max-height:65px;min-height:38px}
+  .mobile-file-list,.mobile-file-backdrop{overscroll-behavior:contain}
+  button,input,select,textarea{touch-action:manipulation}
+}
+@media(max-width:380px){
+  .layout>.assistant{min-height:92px}
+  .terminal-dock{flex-basis:96px;min-height:96px;max-height:96px}
+  .hosted-runtime-title{font-size:10px}
+  .hosted-runtime-actions button{padding:6px 7px;font-size:9px}
+}
