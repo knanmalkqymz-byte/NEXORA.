@@ -492,3 +492,15 @@
  .layout>main.editor-view .monaco-editor-wrap{border-radius:0}
  .layout>main.editor-view .monaco-editor textarea.inputarea{font-size:16px!important;line-height:1.65!important}
 }
+
+
+/* Mobile navigation corrections: editor is its own full-screen page */
+@media(max-width:700px){
+ .layout:has(>main.editor-view)>.assistant{display:none!important}
+ .layout:has(>main.editor-view)>.rail{display:none!important}
+ .layout:has(>main.editor-view)>main.editor-view{width:100%;min-width:0}
+ .layout:has(>main.editor-view)>main.editor-view>.editor{flex:1 1 auto;min-height:0;height:100%;width:100%}
+ .layout:has(>main.editor-view)>main.editor-view>.editor .monaco-editor{height:100%!important}
+ .layout:has(>main.editor-view)>main.editor-view>.editor .monaco-editor .overflow-guard{height:100%!important}
+ .layout:has(>main.files-view)>.files .file-row{width:100%}
+}
