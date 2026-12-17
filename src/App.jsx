@@ -100,10 +100,13 @@ export default function App(){
          const w=row.workspace;
          const cachedFiles=Array.isArray(accountCache.files)?accountCache.files:[];
          const cloudFiles=Array.isArray(w.files)?w.files:[];
-         const chosenFiles=cloudFiles.length?cloudFiles:cachedFiles.length?cachedFiles:cloudFiles;
+         // Prefer the newest complete workspace snapshot so a recent local edit
+         // is not overwritten by an older cloud copy after a quick refresh.
+         const useCache=Number(accountCache.savedAt||0)>Number(w.savedAt||0);
+         const chosenFiles=useCache&&cachedFiles.length?cachedFiles:cloudFiles.length?cloudFiles:cachedFiles;
          const cachedFolders=Array.isArray(accountCache.folders)?accountCache.folders:[];
          const cloudFolders=Array.isArray(w.folders)?w.folders:[];
-         const chosenFolders=cloudFolders.length?cloudFolders:cachedFolders.length?cachedFolders:cloudFolders;
+         const chosenFolders=useCache&&cachedFolders.length?cachedFolders:cloudFolders.length?cloudFolders:cachedFolders;
          setFiles(chosenFiles);
          setFolders(chosenFolders);
          const wantedActive=w.activeId;
