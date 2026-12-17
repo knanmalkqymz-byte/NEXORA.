@@ -223,7 +223,7 @@ export default function App(){
          console.error('Cloud workspace autosave failed:',error);
          if(revision===saveRevisionRef.current){setCloudErrorDetail(error?.message||String(error));setSaveState('error');}
        });
-     },450);
+     },200);
      return ()=>window.clearTimeout(timer);
    }
    setSaveState('saved');
@@ -388,7 +388,14 @@ async function signOut(){if(supabase)await supabase.auth.signOut();setUser(null)
   },[files,activeId]);
   function addTerminal(){const id='terminal-'+Date.now();setTerminals(v=>[...v,{id,name:'Terminal '+(v.length+1)}]);setActiveTerminal(id);}
  function removeTerminal(id){if(terminals.length===1){notify(t('يجب إبقاء نافذة Terminal واحدة على الأقل','Keep at least one terminal'));return;}setTerminals(v=>v.filter(x=>x.id!==id));if(activeTerminal===id)setActiveTerminal(terminals.find(x=>x.id!==id)?.id||'terminal-1');}
-  function updateCode(value){setFiles(v=>v.map(f=>f.id===activeId?{...f,content:value}:f))}
+  function updateCode(value){
+    const nextFiles=files.map(file=>file.id===activeId?{...file,content:value}:file);
+    const snapshot={...(workspaceSnapshotRef.current||{}),files:nextFiles,savedAt:Date.now()};
+    workspaceSnapshotRef.current=snapshot;
+    try{localStorage.setItem(workspaceStorageKey(persistenceContextRef.current.user?.id),JSON.stringify(snapshot));}
+    catch{setSaveState('error');}
+    setFiles(nextFiles);
+  }
  function download(){
    if(!active)return;
    const blob=new Blob([active.content],{type:'text/plain;charset=utf-8'});
@@ -599,7 +606,7 @@ async function signOut(){if(supabase)await supabase.auth.signOut();setUser(null)
       <div className="terminal-tabs"><b><Terminal size={14}/> TERMINAL</b>{terminals.map(item=><button key={item.id} className={'terminal-tab '+(activeTerminal===item.id?'active':'')} onClick={()=>setActiveTerminal(item.id)}>{item.name}<span onClick={e=>{e.stopPropagation();removeTerminal(item.id)}}>×</span></button>)}<button className="terminal-add" onClick={addTerminal}><Plus size={14}/>{t('إنشاء Terminal جديد','New terminal')}</button></div>
       {terminals.map(item=><div key={item.id} className="terminal-session" style={{display:activeTerminal===item.id?'block':'none'}}><BrowserRuntime ref={node=>{if(node)runtimeRef.current[item.id]=node;else delete runtimeRef.current[item.id];}} files={files} folders={folders} activeFileName={active?.name||""} onWorkspaceChange={syncRuntimeWorkspace}/></div>)}
     </section>
-    <footer>{active?languageFor(active.name):'NEXORA'}<span>UTF-8</span><span>{saveState==='saved'?t('تم الحفظ','Saved'):t('تعذر الحفظ','Save error')}</span><span> {files.length} {t('ملفات','files')} </span></footer>
+    <footer>{active?languageFor(active.name):'NEXORA'}<span>UTF-8</span><span>{saveState==='saved'?t('تم الحفظ','Saved'):saveState==='syncing'?t('جارٍ الحفظ...','Saving...'):t('تعذر الحفظ','Save error')}</span><span> {files.length} {t('ملفات','files')} </span></footer>
    </main>
    <aside className="assistant">
     <div className="aihead"><span className="ai-logo"><Terminal size={17}/></span><div><b>NEXORA RUNTIME</b><small>{t('إدارة تشغيل المشاريع','Project runtime')}</small></div><label>NODE.JS</label></div>
