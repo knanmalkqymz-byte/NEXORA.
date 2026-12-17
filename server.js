@@ -44,7 +44,7 @@ async function ensureRunner(userId){
   const service=created.serviceCreate;
   await railway('mutation($serviceId:String!,$environmentId:String!,$input:ServiceInstanceUpdateInput!){serviceInstanceUpdate(serviceId:$serviceId,environmentId:$environmentId,input:$input)}',{serviceId:service.id,environmentId,input:{rootDirectory:'/bot-runtime',buildCommand:'npm install --omit=dev',startCommand:'npm start',healthcheckPath:'/health',healthcheckTimeout:100,restartPolicyType:'ALWAYS',restartPolicyMaxRetries:10,sleepApplication:false}});
   await railway('mutation($input:VolumeCreateInput!){volumeCreate(input:$input){id}}',{input:{projectId,serviceId:service.id,mountPath:'/data',name:'bot-data-'+suffix}});
-  await railway('mutation($input:VariableCollectionUpsertInput!){variableCollectionUpsert(input:$input)}',{input:{projectId,environmentId,serviceId:service.id,variables:{BOT_OWNER_ID:userId,BOT_CONTROL_SECRET:secret,DATA_DIR:'/data'}}});
+  await railway('mutation($input:VariableCollectionUpsertInput!){variableCollectionUpsert(input:$input)}',{input:{projectId,environmentId,serviceId:service.id,variables:{BOT_OWNER_ID:userId,BOT_CONTROL_SECRET:secret,DATA_DIR:'/data',PORT:'3000'}}});
   const domainData=await railway('mutation($input:ServiceDomainCreateInput!){serviceDomainCreate(input:$input){domain}}',{input:{serviceId:service.id,environmentId,targetPort:3000}});
   const domain=domainData.serviceDomainCreate.domain;
   await railway('mutation($serviceId:String!,$environmentId:String!){serviceInstanceDeployV2(serviceId:$serviceId,environmentId:$environmentId)}',{serviceId:service.id,environmentId});
