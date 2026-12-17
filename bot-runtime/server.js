@@ -63,8 +63,9 @@ async function startBot(entryFile) {
   await fs.access(path.join(PROJECT,entryFile));
   if(running.has(entryFile))await stopBot(entryFile);
   await ensureDependencies();
-  const {BOT_CONTROL_SECRET,BOT_OWNER_ID,...botEnvironment}=process.env;
-  const child=spawn(process.execPath,[entryFile],{cwd:PROJECT,env:{...botEnvironment,NODE_ENV:'production'},stdio:['ignore','pipe','pipe']});
+  const {BOT_CONTROL_SECRET,BOT_OWNER_ID,BOT_ENV_JSON,...botEnvironment}=process.env;
+  let userEnvironment={};try{userEnvironment=JSON.parse(BOT_ENV_JSON||'{}');}catch{}
+  const child=spawn(process.execPath,[entryFile],{cwd:PROJECT,env:{...botEnvironment,...userEnvironment,NODE_ENV:'production'},stdio:['ignore','pipe','pipe']});
   running.set(entryFile,child);log(entryFile,'بدأ التشغيل في Railway.');
   child.stdout.on('data',d=>log(entryFile,d.toString()));
   child.stderr.on('data',d=>log(entryFile,d.toString()));
