@@ -3,7 +3,7 @@ import BrowserRuntime from './BrowserRuntime.jsx';
 import HostedRuntime from './HostedRuntime.jsx';
 import Editor from '@monaco-editor/react';
 import { supabase } from './supabase.js';
-import { Bot, Braces, Check, ChevronDown, Code2, ExternalLink, FileCode2, FileJson, FilePlus2, FileText, Folder, FolderOpen, Languages, Menu, Play, Plus, Save, Send, Search, Settings2, Sparkles, Square, Terminal, X, Zap, Trash2 } from 'lucide-react';
+import { Bot, Braces, Check, ChevronDown, Code2, ExternalLink, FileCode2, FileJson, FilePlus2, FileText, Folder, FolderOpen, Languages, Menu, Play, Plus, RefreshCw, Save, Send, Search, Settings2, Sparkles, Square, Terminal, X, Zap, Trash2 } from 'lucide-react';
 
 const starterFiles = [{id:'welcome-readme',name:'README.md',content:'# SHADOW CODE Studio\\n\\nمرحباً بك! أنشئ ملفاتك من المستكشف، واكتب طلبك إلى SHADOW CODE AI ليقوم بإنشاء الملفات وتعديلها داخل مساحة العمل.\\n'}];
 const STORAGE_KEY = 'nexora.workspace.v1';
@@ -511,6 +511,7 @@ async function signOut(){if(supabase)await supabase.auth.signOut();setUser(null)
  return <div className={'app '+(theme==='light'?'light-theme':'')} dir={ar?'rtl':'ltr'}>
   <header>
    <div className="brand"><span className="logo"><Zap size={20}/></span><div><b>SHADOW CODE</b><small>STUDIO</small></div></div>
+   <div className="mobile-bot-toolbar"><b className="mobile-bot-name">{active?.name||t("اختر ملف البوت","Select bot file")}</b><button className="mobile-run" onClick={()=>hostedRuntimeRef.current?.run()} disabled={!active?.name}><Play size={14}/></button><button className="mobile-stop" onClick={()=>hostedRuntimeRef.current?.stop()} disabled={!active?.name}><Square size={13}/></button><button className="mobile-restart" onClick={()=>hostedRuntimeRef.current?.run()} disabled={!active?.name}><RefreshCw size={14}/></button></div>
    <div className="project"><Folder size={15}/>{t('مشروع جديد','New project')}<ChevronDown size={14}/></div>
    <div className="spacer"/>
    <span className="online">● {user?t('حفظ سحابي تلقائي','Cloud auto-save'):t('حفظ تلقائي محلي','Auto-saved locally')}</span>{user&&<button className="ghost" onClick={signOut}>{t('تسجيل الخروج','Sign out')}</button>}
@@ -518,6 +519,7 @@ async function signOut(){if(supabase)await supabase.auth.signOut();setUser(null)
    <button className="ghost" onClick={()=>setLang(ar?'en':'ar')}><Languages size={16}/>{ar?'EN':'عربي'}</button>
    <button className="ghost" onClick={()=>setShowNew(true)}><FilePlus2 size={16}/><span className="header-label">{t('ملف جديد','New file')}</span></button>
    <button className="run" onClick={()=>hostedRuntimeRef.current?.run()}><Play size={14}/>{t('تشغيل 24/7','Run 24/7')}</button>
+   <a className="mobile-server-top" href="https://discord.gg/Raka8B3MT" target="_blank" rel="noreferrer" aria-label="Discord"><ExternalLink size={17}/></a>
    <button className="mobile-menu-trigger" onClick={()=>setShowMobileMenu(v=>!v)} aria-label={t('القائمة','Menu')}><span></span><span></span><span></span></button>
   </header>
   {showQuickOpen&&<div className="shortcut-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setShowQuickOpen(false);}}>
@@ -590,7 +592,7 @@ async function signOut(){if(supabase)await supabase.auth.signOut();setUser(null)
      </div><div className="settings-note">{t('بعض الخيارات تحفظ داخل جلسة المتصفح فقط في هذه النسخة.','Some preferences are kept only for this browser session in this version.')}</div>
     </section>
     <div className="tab">
-     <button className="mobile-files" onClick={()=>{setMobileSelectedFileId(null);setShowFiles(v=>!v)}} aria-label={t('قائمة الملفات','File list')} aria-expanded={showFiles}><Menu size={17}/></button>
+     <button className="mobile-files" onClick={()=>{setMobileSelectedFileId(null);setShowFiles(v=>!v)}} aria-label={t('قائمة الملفات','File list')} aria-expanded={showFiles}><Menu size={17}/><span>{t('الملفات','Files')}</span></button>
      {active ? <><FileCode2 size={15}/>{active.name}</> : <><Code2 size={15}/>{t('محرر فارغ','Empty editor')}</>}
      <span className="spacer"/>
      <button className="small" disabled={!active} onClick={download}><Save size={15}/></button>
