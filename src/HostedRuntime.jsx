@@ -12,7 +12,8 @@ const HostedRuntime=forwardRef(function HostedRuntime({files=[],activeFileName='
  const stop=useCallback(async()=>{if(!activeFileName){setError('اختر ملف البوت الذي تريد إيقافه.');return;}setBusy(true);setError('');try{await request('/api/bots/stop',{entryFile:activeFileName});await refresh();}catch(e){setError(e.message||'تعذر إيقاف البوت.');}finally{setBusy(false);}},[activeFileName,request,refresh]);
  useImperativeHandle(ref,()=>({run,stop,refresh}),[run,stop,refresh]);
  useEffect(()=>{refresh();const timer=setInterval(refresh,6000);return()=>clearInterval(timer);},[refresh]);
- const current=bots.find(bot=>bot.entryFile===activeFileName);
+ const normalize=value=>String(value||'').replace(/\\/g,'/').replace(/^(?:\.\/)+/,'').replace(/\/{2,}/g,'/').toLowerCase();
+ const current=bots.find(bot=>normalize(bot.entryFile)===normalize(activeFileName));
  return <section className="hosted-runtime">
   <div className="hosted-runtime-title"><Server size={16}/><b>استضافة البوت 24/7</b><span className={current?'hosted-online':'hosted-offline'}>{current?'يعمل':'متوقف'}</span></div>
   <div className="hosted-runtime-file">{activeFileName||'لم يتم اختيار ملف'}</div>
