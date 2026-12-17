@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import BrowserRuntime from './BrowserRuntime.jsx';
+import HostedRuntime from './HostedRuntime.jsx';
 import Editor from '@monaco-editor/react';
 import { supabase } from './supabase.js';
 import { Bot, Braces, ChevronDown, Code2, FileCode2, FileJson, FilePlus2, FileText, Folder, FolderOpen, Languages, Play, Plus, Save, Send, Search, Settings2, Sparkles, Terminal, X, Zap, Trash2 } from 'lucide-react';
@@ -23,6 +24,7 @@ const monacoLanguage = (name='') => ({js:'javascript',jsx:'javascript',ts:'types
 
 export default function App(){
  const runtimeRef=useRef({});
+ const hostedRuntimeRef=useRef(null);
  const editorRef=useRef(null);
  const cloudSaveQueueRef=useRef(Promise.resolve());
  const saveRevisionRef=useRef(0);
@@ -503,7 +505,7 @@ async function signOut(){if(supabase)await supabase.auth.signOut();setUser(null)
    <button className="ghost" onClick={()=>setPage(page==='settings'?'editor':'settings')}><Settings2 size={16}/><span className="header-label">{t('الإعدادات','Settings')}</span></button>
    <button className="ghost" onClick={()=>setLang(ar?'en':'ar')}><Languages size={16}/>{ar?'EN':'عربي'}</button>
    <button className="ghost" onClick={()=>setShowNew(true)}><FilePlus2 size={16}/><span className="header-label">{t('ملف جديد','New file')}</span></button>
-   <button className="run" onClick={()=>runtimeRef.current?.[activeTerminal]?.run()}><Play size={14}/>{t('تشغيل','Run')}</button>
+   <button className="run" onClick={()=>hostedRuntimeRef.current?.run()}><Play size={14}/>{t('تشغيل 24/7','Run 24/7')}</button>
    <button className="mobile-menu-trigger" onClick={()=>setShowMobileMenu(v=>!v)} aria-label={t('القائمة','Menu')}><span></span><span></span><span></span></button>
   </header>
   {showQuickOpen&&<div className="shortcut-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setShowQuickOpen(false);}}>
@@ -570,7 +572,7 @@ async function signOut(){if(supabase)await supabase.auth.signOut();setUser(null)
      <div className="settings-grid">
       <section className="settings-card"><h3>{t('المظهر','Appearance')}</h3><p>{t('اختر شكل مساحة العمل','Choose your workspace theme')}</p><div className="setting-control"><label>{t('السمة','Theme')}</label><select value={theme} onChange={e=>setTheme(e.target.value)}><option value="dark">{t('داكن','Dark')}</option><option value="light">{t('فاتح','Light')}</option></select></div><div className="setting-control"><label>{t('لغة الواجهة','Interface language')}</label><select value={lang} onChange={e=>setLang(e.target.value)}><option value="ar">العربية</option><option value="en">English</option></select></div></section>
       <section className="settings-card"><h3>{t('المحرر','Editor')}</h3><p>{t('تحكم بطريقة عرض وكتابة الكود','Control how code is displayed and edited')}</p><div className="setting-control"><label>{t('حجم الخط','Font size')} · {fontSize}px</label><input type="range" min="11" max="22" value={fontSize} onChange={e=>setFontSize(Number(e.target.value))}/></div><div className="setting-control"><label>{t('التفاف الأسطر','Word wrap')}</label><input type="checkbox" checked={wordWrap} onChange={e=>setWordWrap(e.target.checked)}/></div></section>
-      <section className="settings-card"><h3>{t('تشغيل البوتات','Bot runtime')}</h3><p>{t('يعمل مشغّل Node.js داخل المتصفح لهذه الجلسة فقط، ويتوقف عند إغلاق علامة التبويب.','Node.js runs in this browser session and stops when the tab closes.')}</p><div className="setting-status">{t('مشغّل Node.js داخل المتصفح: تجريبي','In-browser Node.js runtime: experimental')}</div></section>
+      <section className="settings-card"><h3>{t('استضافة البوتات 24/7','24/7 Bot hosting')}</h3><p>{t('تشغيل البوتات على خوادم Railway بشكل مستقل عن المتصفح.','Run bots on Railway independently of the browser.')}</p><div className="setting-status">{t('تحتاج إعداد Railway API Token مرة واحدة.','Requires one-time Railway API token setup.')}</div></section>
       <section className="settings-card"><h3>{t('الحساب وتسجيل الدخول','Account & sign-in')}</h3><p>{t('تسجيل Google وApple وGitHub يحتاج إعداد مزود هوية وخادم مصادقة.','Google, Apple and GitHub sign-in require an identity provider and authentication backend.')}</p><div className="setting-status">{t('تسجيل الدخول غير مفعّل حالياً','Sign-in is not enabled yet')}</div></section>
      </div><div className="settings-note">{t('بعض الخيارات تحفظ داخل جلسة المتصفح فقط في هذه النسخة.','Some preferences are kept only for this browser session in this version.')}</div>
     </section>
