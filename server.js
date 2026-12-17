@@ -76,10 +76,11 @@ async function runnerRequest(record,route,body){
 }
 function validateBotFiles(files,entryFile){
  if(!Array.isArray(files)||!files.length||files.length>120)throw new Error('لا توجد ملفات مشروع صالحة للتشغيل.');
- if(typeof entryFile!=='string'||! /\.(?:js|mjs|cjs)$/i.test(entryFile)||entryFile.startsWith('/')||entryFile.split(/[\\/]/).some(p=>!p||p==='.'||p==='..'))throw new Error('اختر ملف JavaScript صالحاً.');
+ entryFile=String(entryFile||'').trim().replace(/\\\\/g,'/').replace(/^(?:\\.\\/)+/,'');
+ if(!/\\.(?:js|mjs|cjs)$/i.test(entryFile)||entryFile.startsWith('/')||entryFile.split('/').some(p=>!p||p==='.'||p==='..'))throw new Error('اختر ملف JavaScript صالحاً من قائمة الملفات.');
  let size=0;const clean=files.map(file=>{
-  const name=String(file?.name||'').replace(/\\/g,'/');
-  if(!name||name.startsWith('/')||name.split('/').some(p=>!p||p==='.'||p==='..')||name.split('/').some(p=>['node_modules','.git'].includes(p))||/^\.env(?:\.|$)/i.test(name)||typeof file.content!=='string')throw new Error('اسم ملف غير آمن أو ملف .env غير مسموح. استخدم متغيرات بيئة للأسرار.');
+  const name=String(file?.name||'').trim().replace(/\\\\/g,'/').replace(/^(?:\\.\\/)+/,'');
+  if(!name||name.startsWith('/')||name.split('/').some(p=>!p||p==='.'||p==='..')||name.split('/').some(p=>['node_modules','.git'].includes(p))||/^\\.env(?:\\.|$)/i.test(name)||typeof file.content!=='string')throw new Error('اسم ملف غير آمن أو ملف .env غير مسموح. استخدم متغيرات بيئة للأسرار.');
   size+=Buffer.byteLength(file.content,'utf8');return {name,content:file.content};
  });
  if(size>4*1024*1024)throw new Error('حجم ملفات المشروع يتجاوز 4MB.');
