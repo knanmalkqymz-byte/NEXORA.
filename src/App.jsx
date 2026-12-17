@@ -5,7 +5,7 @@ import Editor from '@monaco-editor/react';
 import { supabase } from './supabase.js';
 import { Bot, Braces, ChevronDown, Code2, FileCode2, FileJson, FilePlus2, FileText, Folder, FolderOpen, Languages, Play, Plus, Save, Send, Search, Settings2, Sparkles, Terminal, X, Zap, Trash2 } from 'lucide-react';
 
-const starterFiles = [{id:'welcome-readme',name:'README.md',content:'# NEXORA Studio\\n\\nمرحباً بك! أنشئ ملفاتك من المستكشف، واكتب طلبك إلى NEXORA AI ليقوم بإنشاء الملفات وتعديلها داخل مساحة العمل.\\n'}];
+const starterFiles = [{id:'welcome-readme',name:'README.md',content:'# SHADOW CODE Studio\\n\\nمرحباً بك! أنشئ ملفاتك من المستكشف، واكتب طلبك إلى SHADOW CODE AI ليقوم بإنشاء الملفات وتعديلها داخل مساحة العمل.\\n'}];
 const STORAGE_KEY = 'nexora.workspace.v1';
 const SERVER_STORAGE_KEY = 'nexora.server.url.v1';
 function readServerUrl(){ try { return localStorage.getItem(SERVER_STORAGE_KEY) || 'http://localhost:3000'; } catch { return 'http://localhost:3000'; } }
@@ -337,7 +337,7 @@ async function signOut(){if(supabase)await supabase.auth.signOut();setUser(null)
      const response=await fetch(base+'/api/health',{method:'GET',cache:'no-store',signal:controller.signal});
      const data=await response.json().catch(()=>({}));
      if(!response.ok||data.online!==true)throw new Error(data.error||'استجابة الخادم غير صحيحة');
-     setServerStatus('online');setServerInfo('متصل — '+(data.name||'NEXORA SERVER'));
+     setServerStatus('online');setServerInfo('متصل — '+(data.name||'SHADOW CODE SERVER'));
    }catch(err){
      setServerStatus('offline');setServerInfo(err.name==='AbortError'?'انتهت مهلة الاتصال. تأكد أن الخادم يعمل.':(err.message==='Failed to fetch'?'تعذر الوصول. شغّل الخادم وتحقق من CORS والرابط.':err.message||'تعذر الاتصال بالخادم.'));
    }finally{window.clearTimeout(timeout);setServerBusy(false);}
@@ -509,7 +509,7 @@ async function signOut(){if(supabase)await supabase.auth.signOut();setUser(null)
  }
  return <div className={'app '+(theme==='light'?'light-theme':'')} dir={ar?'rtl':'ltr'}>
   <header>
-   <div className="brand"><span className="logo"><Zap size={20}/></span><div><b>NEXORA</b><small>STUDIO</small></div></div>
+   <div className="brand"><span className="logo"><Zap size={20}/></span><div><b>SHADOW CODE</b><small>STUDIO</small></div></div>
    <div className="project"><Folder size={15}/>{t('مشروع جديد','New project')}<ChevronDown size={14}/></div>
    <div className="spacer"/>
    <span className="online">● {user?t('حفظ سحابي تلقائي','Cloud auto-save'):t('حفظ تلقائي محلي','Auto-saved locally')}</span>{user&&<button className="ghost" onClick={signOut}>{t('تسجيل الخروج','Sign out')}</button>}
@@ -579,7 +579,7 @@ async function signOut(){if(supabase)await supabase.auth.signOut();setUser(null)
    </aside>
    <main className={page==='settings'?'settings-view':''}>
     <section className="settings-page">
-     <div className="settings-heading"><div><span className="settings-kicker">NEXORA STUDIO</span><h2>{t('الإعدادات','Settings')}</h2><p>{t('خصص بيئة البرمجة حسب احتياجك','Customize your coding environment')}</p></div><button className="ghost" onClick={()=>setPage('editor')}><Code2 size={15}/>{t('العودة للمحرر','Back to editor')}</button></div>
+     <div className="settings-heading"><div><span className="settings-kicker">SHADOW CODE STUDIO</span><h2>{t('الإعدادات','Settings')}</h2><p>{t('خصص بيئة البرمجة حسب احتياجك','Customize your coding environment')}</p></div><button className="ghost" onClick={()=>setPage('editor')}><Code2 size={15}/>{t('العودة للمحرر','Back to editor')}</button></div>
      <div className="settings-grid">
       <section className="settings-card"><h3>{t('المظهر','Appearance')}</h3><p>{t('اختر شكل مساحة العمل','Choose your workspace theme')}</p><div className="setting-control"><label>{t('السمة','Theme')}</label><select value={theme} onChange={e=>setTheme(e.target.value)}><option value="dark">{t('داكن','Dark')}</option><option value="light">{t('فاتح','Light')}</option></select></div><div className="setting-control"><label>{t('لغة الواجهة','Interface language')}</label><select value={lang} onChange={e=>setLang(e.target.value)}><option value="ar">العربية</option><option value="en">English</option></select></div></section>
       <section className="settings-card"><h3>{t('المحرر','Editor')}</h3><p>{t('تحكم بطريقة عرض وكتابة الكود','Control how code is displayed and edited')}</p><div className="setting-control"><label>{t('حجم الخط','Font size')} · {fontSize}px</label><input type="range" min="11" max="22" value={fontSize} onChange={e=>setFontSize(Number(e.target.value))}/></div><div className="setting-control"><label>{t('التفاف الأسطر','Word wrap')}</label><input type="checkbox" checked={wordWrap} onChange={e=>setWordWrap(e.target.checked)}/></div></section>
@@ -600,17 +600,17 @@ async function signOut(){if(supabase)await supabase.auth.signOut();setUser(null)
       {files.map(f=>{const Icon=iconFor(f.name);return <button className={'mobile-file-entry '+(activeId===f.id?'selected':'')} key={f.id} onClick={()=>{setActiveId(f.id);setShowFiles(false)}}><Icon size={15}/><span>{f.name}</span></button>})}
       {!files.length&&!folders.length&&<p className="mobile-empty">{t('لا توجد ملفات بعد','No files yet')}</p>}
     </div></>}
-    <div className="crumb">{active ? active.name.split('/').join('　›　') : t('ابدأ بإنشاء ملف جديد','Create a file to get started')}<span>{active?languageFor(active.name):'NEXORA'}</span></div>
+    <div className="crumb">{active ? active.name.split('/').join('　›　') : t('ابدأ بإنشاء ملف جديد','Create a file to get started')}<span>{active?languageFor(active.name):'SHADOW CODE'}</span></div>
     {active ? <div className="editor monaco-editor-wrap"><Editor height="100%" language={monacoLanguage(active.name)} theme={theme==='light'?'light':'vs-dark'} value={active.content} onChange={value=>updateCode(value ?? '')} onMount={(editor,monaco)=>{editorRef.current=editor;editor.onDidBlurEditorWidget(()=>saveWorkspaceNow());editor.addCommand(monaco.KeyMod.CtrlCmd|monaco.KeyCode.KeyS,()=>saveWorkspaceNow());}} options={{fontSize, minimap:{enabled:true}, wordWrap:wordWrap?'on':'off', automaticLayout:true, tabSize:2, scrollBeyondLastLine:false, padding:{top:12}, fontFamily:"'IBM Plex Mono', monospace", smoothScrolling:true, cursorBlinking:'smooth', renderLineHighlight:'all', contextmenu:true, selectionClipboard:true, readOnly:false, copyWithSyntaxHighlighting:false}} /></div> :
       <div className="blank-state"><div className="blank-icon"><Braces size={30}/></div><h2>{t('مساحة عملك جاهزة','Your workspace is ready')}</h2><p>{t('ابدأ بإنشاء ملف JavaScript أو JSON أو أي ملف تحتاجه.','Create a JavaScript, JSON, or any file you need to begin.')}</p><button className="run" onClick={()=>setShowNew(true)}><Plus size={15}/>{t('إنشاء أول ملف','Create your first file')}</button></div>}
     <section className="terminal-dock">
       <div className="terminal-tabs"><b><Terminal size={14}/> TERMINAL</b>{terminals.map(item=><button key={item.id} className={'terminal-tab '+(activeTerminal===item.id?'active':'')} onClick={()=>setActiveTerminal(item.id)}>{item.name}<span onClick={e=>{e.stopPropagation();removeTerminal(item.id)}}>×</span></button>)}<button className="terminal-add" onClick={addTerminal}><Plus size={14}/>{t('إنشاء Terminal جديد','New terminal')}</button></div>
       {terminals.map(item=><div key={item.id} className="terminal-session" style={{display:activeTerminal===item.id?'block':'none'}}><BrowserRuntime ref={node=>{if(node)runtimeRef.current[item.id]=node;else delete runtimeRef.current[item.id];}} files={files} folders={folders} activeFileName={active?.name||""} onWorkspaceChange={syncRuntimeWorkspace}/></div>)}
     </section>
-    <footer>{active?languageFor(active.name):'NEXORA'}<span>UTF-8</span><span>{saveState==='saved'?t('تم الحفظ','Saved'):saveState==='syncing'?t('جارٍ الحفظ...','Saving...'):t('تعذر الحفظ','Save error')}</span><span> {files.length} {t('ملفات','files')} </span></footer>
+    <footer>{active?languageFor(active.name):'SHADOW CODE'}<span>UTF-8</span><span>{saveState==='saved'?t('تم الحفظ','Saved'):saveState==='syncing'?t('جارٍ الحفظ...','Saving...'):t('تعذر الحفظ','Save error')}</span><span> {files.length} {t('ملفات','files')} </span></footer>
    </main>
    <aside className="assistant">
-    <div className="aihead"><span className="ai-logo"><Terminal size={17}/></span><div><b>NEXORA RUNTIME</b><small>{t('إدارة تشغيل المشاريع','Project runtime')}</small></div><label>NODE.JS</label></div>
+    <div className="aihead"><span className="ai-logo"><Terminal size={17}/></span><div><b>SHADOW CODE RUNTIME</b><small>{t('إدارة تشغيل المشاريع','Project runtime')}</small></div><label>NODE.JS</label></div>
     <HostedRuntime ref={hostedRuntimeRef} files={files} activeFileName={active?.name||''}/>
    </aside>
   </div>
@@ -620,11 +620,11 @@ async function signOut(){if(supabase)await supabase.auth.signOut();setUser(null)
 
   {(!authReady || !user || (user&&!cloudReady) || passwordRecovery) && <div className="nexora-auth-screen">
    {user&&!cloudReady&&!passwordRecovery ? <div className="nexora-auth-card">
-    <div className="nexora-auth-logo">✦ NEXORA</div>
+    <div className="nexora-auth-logo">✦ SHADOW CODE</div>
     <h2>جارٍ تحميل مساحة عملك</h2>
     <p>نسترجع ملفات حسابك من السحابة لتظهر نفسها على الكمبيوتر والجوال.</p>
    </div> : passwordRecovery ? <form className="nexora-auth-card" onSubmit={completePasswordReset}>
-    <div className="nexora-auth-logo">✦ NEXORA</div>
+    <div className="nexora-auth-logo">✦ SHADOW CODE</div>
     <h2>تعيين كلمة مرور جديدة</h2>
     <p>أدخل كلمة المرور الجديدة لحسابك.</p>
     <input type="password" required minLength={8} autoComplete="new-password" value={newPassword} onChange={e=>setNewPassword(e.target.value)} placeholder="كلمة المرور الجديدة"/>
@@ -632,7 +632,7 @@ async function signOut(){if(supabase)await supabase.auth.signOut();setUser(null)
     <button className="run" disabled={resetBusy} type="submit">{resetBusy?'جارٍ الحفظ...':'حفظ كلمة المرور الجديدة'}</button>
     {authError&&<p className="nexora-auth-error">{authError}</p>}
    </form> : <form className="nexora-auth-card" onSubmit={resetMode?(e=>{e.preventDefault();requestPasswordReset();}):authSubmit}>
-    <div className="nexora-auth-logo">✦ NEXORA</div>
+    <div className="nexora-auth-logo">✦ SHADOW CODE</div>
     <h2>{resetMode?'إعادة تعيين كلمة المرور':authMode==='signup'?'إنشاء حساب جديد':'مرحباً بعودتك'}</h2>
     <p>سجّل دخولك لحفظ مشاريعك وملفاتك سحابياً من أي جهاز أو متصفح.</p>
     {!authReady?<p>جارٍ التحقق...</p>:<>
@@ -646,7 +646,7 @@ async function signOut(){if(supabase)await supabase.auth.signOut();setUser(null)
       <h3>باقي خطوة لتفعيل حسابك</h3>
       <p>أرسلنا رسالة تأكيد إلى:</p>
       <b>{authEmail.trim().toLowerCase()}</b>
-      <p className="nexora-auth-note">افتح الرسالة واضغط رابط «Confirm your email»؛ سيرجعك الرابط إلى NEXORA ويفتح حسابك بعد نجاح التأكيد. لا تحتاج إلى إلغاء التسجيل أو إنشاء الحساب من جديد.</p>
+      <p className="nexora-auth-note">افتح الرسالة واضغط رابط «Confirm your email»؛ سيرجعك الرابط إلى SHADOW CODE ويفتح حسابك بعد نجاح التأكيد. لا تحتاج إلى إلغاء التسجيل أو إنشاء الحساب من جديد.</p>
       <p className="nexora-auth-note">إذا ظهرت لك رسالة تحتوي على رمز من 6 أرقام، أدخله هنا:</p>
       <input inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={authOtp} onChange={e=>setAuthOtp(e.target.value.split('').filter(ch=>ch>='0'&&ch<='9').join('').slice(0,6))} placeholder="000000"/>
       {authOtp.length===6&&<button className="run" disabled={authBusy} type="button" onClick={verifySignupOtp}>{authBusy?'جارٍ التحقق...':'تأكيد الرمز والدخول'}</button>}
