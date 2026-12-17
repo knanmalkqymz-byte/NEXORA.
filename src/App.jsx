@@ -367,10 +367,10 @@ async function signOut(){if(supabase)await supabase.auth.signOut();setUser(null)
    setSelectedFileIds([]);setMobileSelectedFileId(null);
    notify(t('تم حذف الملفات المحددة','Selected files deleted'));
  }
- async function copySelectedMobileFiles(){
+ async async function copySelectedMobileFiles(){
    const chosen=files.filter(file=>selectedFileIds.includes(file.id));
    if(!chosen.length)return;
-   const content=chosen.map(file=>'// '+file.name+'\\n'+file.content).join('\\n\\n');
+   const content=chosen.map(file=>'// '+file.name+'\n'+file.content).join('\n\n');
    try{await navigator.clipboard.writeText(content);notify(t('تم نسخ محتوى الملفات','File contents copied'));}
    catch{notify(t('تعذر النسخ. تحقق من صلاحية الحافظة','Clipboard access failed'));}
  }
