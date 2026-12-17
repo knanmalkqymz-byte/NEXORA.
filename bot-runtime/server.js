@@ -99,7 +99,7 @@ async function startBot(entryFile) {
   running.set(entryFile,child);log(entryFile,'بدأ التشغيل في Railway.');
   child.stdout.on('data',d=>log(entryFile,d.toString()));
   child.stderr.on('data',d=>log(entryFile,d.toString()));
-  child.on('close',async code=>{if(running.get(entryFile)===child)running.delete(entryFile);log(entryFile,'انتهت العملية. exit='+code);const state=await readState();if((state.entries||[]).includes(entryFile))setTimeout(()=>startBot(entryFile).catch(error=>log(entryFile,'تعذرت إعادة التشغيل: '+error.message)),5000);});
+  child.on('close',async code=>{const wasCurrent=running.get(entryFile)===child;if(wasCurrent)running.delete(entryFile);log(entryFile,'انتهت العملية. exit='+code);if(!wasCurrent)return;const state=await readState();if((state.entries||[]).includes(entryFile))setTimeout(()=>startBot(entryFile).catch(error=>log(entryFile,'تعذرت إعادة التشغيل: '+error.message)),5000);});
   child.on('error',error=>{if(running.get(entryFile)===child)running.delete(entryFile);log(entryFile,'خطأ: '+error.message);});
   const state=await readState();state.entries=[...new Set([...(state.entries||[]),entryFile])];await writeState(state);
   return {entryFile,pid:child.pid,status:'running'};
