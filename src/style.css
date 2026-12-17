@@ -504,3 +504,15 @@
  .layout:has(>main.editor-view)>main.editor-view>.editor .monaco-editor .overflow-guard{height:100%!important}
  .layout:has(>main.files-view)>.files .file-row{width:100%}
 }
+
+
+/* Mobile file selection toolbar and checkboxes */
+@media(max-width:700px){
+ .mobile-file-actions{display:flex;align-items:center;gap:7px;padding:10px 4px;position:sticky;top:52px;z-index:3;background:#0e111c;border-bottom:1px solid #292e42}
+ .mobile-file-actions button{display:flex;align-items:center;justify-content:center;gap:5px;min-height:37px;flex:1;min-width:0;padding:7px 5px;border:1px solid #39334f;border-radius:8px;background:#1b1d2e;color:#d9d2ff;font-size:11px}
+ .mobile-file-actions button:disabled{opacity:.35}
+ .mobile-file-entry{display:flex;align-items:center}
+ .mobile-file-entry .mobile-file-checkbox{display:grid;place-items:center;width:19px;height:19px;flex:0 0 19px;border:1px solid #74718a;border-radius:5px;color:#fff;background:#101522}
+ .mobile-file-entry .mobile-file-checkbox.checked{border-color:#8b78e7;background:#6754c5}
+ .mobile-file-entry.selected{background:#292443;color:#fff}
+}
