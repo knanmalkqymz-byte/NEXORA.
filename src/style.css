@@ -348,3 +348,20 @@
 .shortcut-results>p,.shortcut-hint{margin:0;padding:9px;color:#929bb1;font-size:10px;line-height:1.6}
 .shortcut-hint{border-top:1px solid #2d3245;padding-bottom:0}
 @media(max-width:600px){.shortcut-backdrop{padding:8vh 9px 12px}.shortcut-dialog{padding:11px;max-height:78vh}.shortcut-results>button{padding:12px 8px}}
+
+/* Persistent Railway bot hosting panel */
+.hosted-runtime{display:flex;flex-direction:column;gap:10px;padding:13px;color:#dce3f5;min-width:0}
+.hosted-runtime-title{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700}
+.hosted-runtime-title>span{margin-inline-start:auto;font-size:10px;padding:4px 8px;border-radius:20px;background:#252b3a;color:#aab4c8}
+.hosted-runtime-title>.hosted-online{background:#12382b;color:#82e0b3}
+.hosted-runtime-title>.hosted-offline{background:#3a2630;color:#f0a1ad}
+.hosted-runtime-file{padding:9px 10px;border:1px solid #30394d;border-radius:7px;background:#0d1320;color:#aab8d0;font:11px ui-monospace,monospace;overflow-wrap:anywhere}
+.hosted-runtime-actions{display:flex;gap:6px;flex-wrap:wrap}
+.hosted-runtime-actions button{display:flex;align-items:center;justify-content:center;gap:6px;min-height:34px;padding:7px 10px;border:1px solid #414b61;border-radius:7px;background:#20283a;color:#dce3f5;font-size:10px;cursor:pointer}
+.hosted-runtime-actions button.run{background:#6752c7;border-color:#7662dc;color:white}
+.hosted-runtime-actions button:disabled{opacity:.45;cursor:not-allowed}
+.hosted-runtime-meta{display:flex;align-items:center;gap:6px;color:#8e9bb4;font-size:10px}
+.hosted-runtime-error{margin:0;padding:9px;border:1px solid #71414c;border-radius:7px;background:#2d1c24;color:#f2a6b2;font-size:10px;line-height:1.6;overflow-wrap:anywhere}
+.hosted-runtime-logs{max-height:220px;min-height:90px;overflow:auto;margin:0;padding:10px;border:1px solid #2c3548;border-radius:7px;background:#080d17;color:#a8d8bb;white-space:pre-wrap;overflow-wrap:anywhere;font:10px/1.6 ui-monospace,monospace}
+.hosted-runtime>small{color:#7f8ba4;font-size:9px;line-height:1.6}
+@media(max-width:700px){.hosted-runtime{padding:9px;gap:7px}.hosted-runtime-logs{min-height:45px;max-height:95px;font-size:9px}.hosted-runtime-actions button{min-height:36px;font-size:10px}.hosted-runtime>small{font-size:8px}}
