@@ -88,6 +88,20 @@ app.post('/api/bots/start',async(req,res)=>{
   res.json({ok:true,runner:record.name,...result});
  }catch(error){res.status(400).json({error:error.message||'تعذر تشغيل البوت.'});}
 });
+app.post('/api/bots/env',async(req,res)=>{
+ try{
+  const user=await verifyUser(req),record=await ensureRunner(user.id),variables=req.body?.variables||{};
+  const clean={};
+  for(const [key,value] of Object.entries(variables)){
+   if(!/^[A-Z][A-Z0-9_]{0,63}$/.test(key)||['BOT_CONTROL_SECRET','BOT_OWNER_ID','BOT_ENV_JSON','RAILWAY_TOKEN','PORT','DATA_DIR'].includes(key))throw new Error('اسم متغير بيئة غير مسموح.');
+   if(typeof value!=='string'||value.length>4000)throw new Error('قيمة متغير البيئة غير صالحة.');
+   clean[key]=value;
+  }
+  const projectId=process.env.RAILWAY_PROJECT_ID,environmentId=process.env.RAILWAY_ENVIRONMENT_ID;
+  await railway('mutation($input:VariableCollectionUpsertInput!){variableCollectionUpsert(input:$input)}',{input:{projectId,environmentId,serviceId:record.serviceId,variables:{BOT_ENV_JSON:JSON.stringify(clean)}}});
+  res.json({ok:true,message:'تم حفظ متغيرات البيئة في إعدادات Railway. ستُعاد تهيئة خدمة البوت تلقائياً.'});
+ }catch(error){res.status(400).json({error:error.message||'تعذر حفظ متغيرات البيئة.'});}
+});
 app.post('/api/bots/stop',async(req,res)=>{
  try{const user=await verifyUser(req),record=readRegistry()[user.id];if(!record)return res.json({ok:true,status:'stopped'});const result=await runnerRequest(record,'/control/stop',{entryFile:req.body?.entryFile});res.json({ok:true,...result});}
  catch(error){res.status(400).json({error:error.message||'تعذر إيقاف البوت.'});}
