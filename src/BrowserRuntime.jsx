@@ -38,7 +38,7 @@ function toTree(files, folders = []) {
 
 const BrowserRuntime = forwardRef(function BrowserRuntime({ files = [], folders = [], activeFileName = '', onWorkspaceChange }, ref) {
   const [status, setStatus] = useState('idle');
-  const [logs, setLogs] = useState(['NEXORA Terminal جاهز. اكتب أمراً للبدء.']);
+  const [logs, setLogs] = useState(['SHADOW CODE Terminal جاهز. اكتب أمراً للبدء.']);
   const [command, setCommand] = useState('');
   const shellRef = useRef(null);
   const containerRef = useRef(null);
@@ -191,7 +191,7 @@ const BrowserRuntime = forwardRef(function BrowserRuntime({ files = [], folders 
 
   useEffect(() => {
     if (!desktopBridge?.isDesktop) return;
-    log('تم اكتشاف NEXORA Desktop — التشغيل المحلي على Windows جاهز.');
+    log('تم اكتشاف SHADOW CODE Desktop — التشغيل المحلي على Windows جاهز.');
     const offOutput = desktopBridge.onOutput?.(chunk => log(chunk));
     const offFiles = desktopBridge.onFiles?.(data => {
       if (mountedRef.current && Array.isArray(data?.files)) {
