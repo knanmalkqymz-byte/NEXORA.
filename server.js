@@ -2,74 +2,118 @@ import express from 'express';
 import cors from 'cors';
 import path from 'node:path';
 import fs from 'node:fs';
+import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { createServer as createViteServer } from 'vite';
 
-const app = express(), port = Number(process.env.PORT || 3000);
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const distPath = path.join(__dirname, 'dist');
-const indexPath = path.join(distPath, 'index.html');
-let interfaceMode = 'not-ready';
-const allowedOrigins = (process.env.CORS_ORIGIN || '').split(',').map(v => v.trim()).filter(Boolean);
+const app=express(),port=Number(process.env.PORT||3000),__dirname=path.dirname(fileURLToPath(import.meta.url));
+const distPath=path.join(__dirname,'dist'),indexPath=path.join(distPath,'index.html'),dataDir=process.env.NEXORA_DATA_DIR||'/data';
+const registryPath=path.join(dataDir,'bot-runners.json'),allowedOrigins=(process.env.CORS_ORIGIN||'').split(',').map(v=>v.trim()).filter(Boolean);
+let interfaceMode='not-ready';
+app.use((req,res,next)=>{res.setHeader('Cross-Origin-Opener-Policy','same-origin');res.setHeader('Cross-Origin-Embedder-Policy','require-corp');res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','strict-origin-when-cross-origin');next();});
+app.use(cors({origin(origin,cb){if(!origin||!allowedOrigins.length||allowedOrigins.includes(origin))return cb(null,true);cb(new Error('Origin not allowed'));}}));
+app.use(express.json({limit:'8mb'}));
 
-app.use((req, res, next) => {
-  res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
-  res.setHeader('Cross-Origin-Embedder-Policy', 'require-corp');
-  res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
-  next();
-});
-app.use(cors({ origin(origin, callback) {
-  if (!origin || !allowedOrigins.length || allowedOrigins.includes(origin)) return callback(null, true);
-  return callback(new Error('Origin not allowed'));
-}}));
-app.use(express.json({ limit: '1mb' }));
-
-app.get('/api/health', (_req, res) => res.json({
-  online: true, name: 'NEXORA SERVER', service: 'NEXORA API', runtime: 'node',
-  interfaceReady: interfaceMode !== 'not-ready', interfaceMode, executionReady: false
-}));
-
-app.post('/api/chat', async (req, res) => {
-  const { message, code = '', filename = '' } = req.body || {};
-  if (typeof message !== 'string' || !message.trim()) return res.status(400).json({ error: 'اكتب سؤالك أولاً.' });
-  if (!process.env.AI_API_KEY) return res.status(503).json({ error: 'خدمة AI غير مربوطة بعد. أضف AI_API_KEY في متغيرات Railway.' });
-  const baseUrl = (process.env.AI_BASE_URL || 'https://api.openai.com/v1').replace(/\/$/, '');
-  try {
-    const upstream = await fetch(baseUrl + '/chat/completions', {
-      method: 'POST',
-      headers: { Authorization: 'Bearer ' + process.env.AI_API_KEY, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        model: process.env.AI_MODEL || 'gpt-4.1-mini',
-        messages: [
-          { role: 'system', content: 'أنت NEXORA AI، مساعد برمجة متخصص في JavaScript وDiscord.js وJSON. اشرح بالعربية بشكل واضح ومختصر، وقدّم كوداً صالحاً مع تحديد مكان وضعه. لا تطلب كلمات المرور أو التوكنات.' },
-          { role: 'user', content: 'اسم الملف: ' + String(filename).slice(0, 160) + '\nالكود الحالي:\n' + String(code).slice(0, 30000) + '\n\nالسؤال:\n' + message.slice(0, 8000) }
-        ],
-        temperature: 0.3
-      })
-    });
-    const data = await upstream.json().catch(() => ({}));
-    if (!upstream.ok) return res.status(502).json({ error: data?.error?.message || 'تعذر الاتصال بمزود الذكاء الاصطناعي.' });
-    const answer = data?.choices?.[0]?.message?.content;
-    if (!answer) return res.status(502).json({ error: 'وصل رد غير مكتمل من مزود AI.' });
-    res.json({ answer });
-  } catch { res.status(502).json({ error: 'تعذر الوصول إلى خدمة AI. تحقق من إعدادات الخادم.' }); }
-});
-
-async function start() {
-  if (fs.existsSync(indexPath)) {
-    interfaceMode = 'production';
-    app.use(express.static(distPath));
-    app.get('*', (_req, res) => res.sendFile(indexPath));
-  } else {
-    console.warn('dist/index.html missing; enabling Vite middleware fallback.');
-    const vite = await createViteServer({
-      configFile: false, mode: 'production', appType: 'spa',
-      server: { middlewareMode: true, hmr: false }
-    });
-    interfaceMode = 'vite-fallback';
-    app.use(vite.middlewares);
-  }
-  app.listen(port, '0.0.0.0', () => console.log('NEXORA ' + interfaceMode + ' listening on port ' + port));
+const SUPABASE_URL=(process.env.SUPABASE_URL||'https://jjrzksdtgoydxwvcgtzi.supabase.co').replace(/\/$/,'');
+const readRegistry=()=>{try{return JSON.parse(fs.readFileSync(registryPath,'utf8'));}catch{return {}; }};
+const saveRegistry=data=>{fs.mkdirSync(dataDir,{recursive:true});const temp=registryPath+'.tmp';fs.writeFileSync(temp,JSON.stringify(data));fs.renameSync(temp,registryPath);};
+const locks=new Map();
+async function verifyUser(req){
+ const auth=req.headers.authorization||'',key=req.headers['x-supabase-anon-key'];
+ if(!auth.startsWith('Bearer ')||typeof key!=='string'||key.length<20)throw new Error('سجّل الدخول إلى NEXORA أولاً.');
+ const r=await fetch(SUPABASE_URL+'/auth/v1/user',{headers:{apikey:key,Authorization:auth}});
+ if(!r.ok)throw new Error('انتهت جلسة الدخول. سجّل الدخول من جديد.');
+ const user=await r.json();if(!user?.id)throw new Error('تعذر التحقق من حسابك.');return user;
 }
-start().catch(error => { console.error('NEXORA startup failed:', error); process.exit(1); });
+async function railway(query,variables){
+ const token=process.env.RAILWAY_TOKEN||process.env.RAILWAY_API_TOKEN;
+ if(!token)throw new Error('استضافة البوتات تحتاج ربط Railway API Token مرة واحدة في متغيرات خدمة nexora-web.');
+ const r=await fetch('https://backboard.railway.com/graphql/v2',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({query,variables})});
+ const data=await r.json().catch(()=>({}));
+ if(!r.ok||data.errors?.length)throw new Error(data.errors?.[0]?.message||'تعذر تنفيذ إعداد الاستضافة في Railway.');
+ return data.data;
+}
+async function ensureRunner(userId){
+ const registry=readRegistry();if(registry[userId])return registry[userId];
+ if(locks.has(userId))return locks.get(userId);
+ const task=(async()=>{
+  const projectId=process.env.RAILWAY_PROJECT_ID,environmentId=process.env.RAILWAY_ENVIRONMENT_ID,repo=process.env.BOT_RUNTIME_REPO||'knanmalkqymz-byte/NEXORA.',branch=process.env.BOT_RUNTIME_BRANCH||'main';
+  if(!projectId||!environmentId)throw new Error('إعدادات مشروع Railway ناقصة في nexora-web.');
+  const suffix=crypto.createHash('sha256').update(userId).digest('hex').slice(0,10),name='nexora-bot-'+suffix,secret=crypto.randomBytes(32).toString('hex');
+  const created=await railway('mutation($input:ServiceCreateInput!){serviceCreate(input:$input){id name}}',{input:{projectId,environmentId,name,source:{repo},branch}});
+  const service=created.serviceCreate;
+  await railway('mutation($serviceId:String!,$environmentId:String!,$input:ServiceInstanceUpdateInput!){serviceInstanceUpdate(serviceId:$serviceId,environmentId:$environmentId,input:$input)}',{serviceId:service.id,environmentId,input:{rootDirectory:'bot-runtime',buildCommand:'npm install --omit=dev',startCommand:'npm start',healthcheckPath:'/health',healthcheckTimeout:100,restartPolicyType:'ALWAYS',restartPolicyMaxRetries:10,sleepApplication:false}});
+  await railway('mutation($input:VolumeCreateInput!){volumeCreate(input:$input){id}}',{input:{projectId,serviceId:service.id,mountPath:'/data',name:'bot-data-'+suffix}});
+  await railway('mutation($input:VariableCollectionUpsertInput!){variableCollectionUpsert(input:$input)}',{input:{projectId,environmentId,serviceId:service.id,variables:{BOT_OWNER_ID:userId,BOT_CONTROL_SECRET:secret,DATA_DIR:'/data'}}});
+  const domainData=await railway('mutation($input:ServiceDomainCreateInput!){serviceDomainCreate(input:$input){domain}}',{input:{serviceId:service.id,environmentId}});
+  const domain=domainData.serviceDomainCreate.domain;
+  await railway('mutation($serviceId:String!,$environmentId:String!){serviceInstanceDeployV2(serviceId:$serviceId,environmentId:$environmentId)}',{serviceId:service.id,environmentId});
+  const record={serviceId:service.id,name:service.name,domain,secret,createdAt:new Date().toISOString()};
+  const next=readRegistry();next[userId]=record;saveRegistry(next);return record;
+ })().finally(()=>locks.delete(userId));
+ locks.set(userId,task);return task;
+}
+async function runnerRequest(record,route,body){
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),120000);
+ try{
+  const r=await fetch('https://'+record.domain+route,{method:body?'POST':'GET',headers:{Authorization:'Bearer '+record.secret,...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined,signal:controller.signal});
+  const data=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(data.error||'تعذر الاتصال بمشغّل البوت.');
+  return data;
+ }catch(error){if(error.name==='AbortError')throw new Error('انتهت مهلة الاتصال بمشغّل البوت.');throw error;}
+ finally{clearTimeout(timer);}
+}
+function validateBotFiles(files,entryFile){
+ if(!Array.isArray(files)||!files.length||files.length>120)throw new Error('لا توجد ملفات مشروع صالحة للتشغيل.');
+ if(typeof entryFile!=='string'||! /\.(?:js|mjs|cjs)$/i.test(entryFile)||entryFile.startsWith('/')||entryFile.split(/[\\/]/).some(p=>!p||p==='.'||p==='..'))throw new Error('اختر ملف JavaScript صالحاً.');
+ let size=0;const clean=files.map(file=>{
+  const name=String(file?.name||'').replace(/\\/g,'/');
+  if(!name||name.startsWith('/')||name.split('/').some(p=>!p||p==='.'||p==='..')||name.split('/').some(p=>['node_modules','.git'].includes(p))||/^\.env(?:\.|$)/i.test(name)||typeof file.content!=='string')throw new Error('اسم ملف غير آمن أو ملف .env غير مسموح. استخدم متغيرات بيئة للأسرار.');
+  size+=Buffer.byteLength(file.content,'utf8');return {name,content:file.content};
+ });
+ if(size>4*1024*1024)throw new Error('حجم ملفات المشروع يتجاوز 4MB.');
+ if(!clean.some(file=>file.name===entryFile))throw new Error('الملف المحدد غير موجود في المشروع.');
+ return clean;
+}
+app.get('/api/health',(_req,res)=>res.json({online:true,name:'NEXORA SERVER',service:'NEXORA API',runtime:'node',interfaceReady:interfaceMode!=='not-ready',interfaceMode,executionReady:Boolean(process.env.RAILWAY_TOKEN||process.env.RAILWAY_API_TOKEN)}));
+
+app.post('/api/bots/start',async(req,res)=>{
+ try{const user=await verifyUser(req),{entryFile}=req.body||{},files=validateBotFiles(req.body?.files,entryFile);
+  const record=await ensureRunner(user.id);
+  await runnerRequest(record,'/control/sync',{files});
+  const result=await runnerRequest(record,'/control/start',{entryFile});
+  res.json({ok:true,runner:record.name,...result});
+ }catch(error){res.status(400).json({error:error.message||'تعذر تشغيل البوت.'});}
+});
+app.post('/api/bots/stop',async(req,res)=>{
+ try{const user=await verifyUser(req),record=readRegistry()[user.id];if(!record)return res.json({ok:true,status:'stopped'});const result=await runnerRequest(record,'/control/stop',{entryFile:req.body?.entryFile});res.json({ok:true,...result});}
+ catch(error){res.status(400).json({error:error.message||'تعذر إيقاف البوت.'});}
+});
+app.get('/api/bots/status',async(req,res)=>{
+ try{const user=await verifyUser(req),record=readRegistry()[user.id];if(!record)return res.json({ready:false,bots:[]});const result=await runnerRequest(record,'/control/status');res.json({ready:true,runner:record.name,...result});}
+ catch(error){res.status(400).json({error:error.message||'تعذر جلب حالة البوت.'});}
+});
+app.get('/api/bots/logs',async(req,res)=>{
+ try{const user=await verifyUser(req),record=readRegistry()[user.id];if(!record)return res.json({logs:[]});const file=String(req.query.file||'');const result=await runnerRequest(record,'/control/logs?file='+encodeURIComponent(file));res.json(result);}
+ catch(error){res.status(400).json({error:error.message||'تعذر جلب السجلات.'});}
+});
+
+app.post('/api/chat',async(req,res)=>{
+ const {message,code='',filename=''}=req.body||{};
+ if(typeof message!=='string'||!message.trim())return res.status(400).json({error:'اكتب سؤالك أولاً.'});
+ if(!process.env.AI_API_KEY)return res.status(503).json({error:'خدمة AI غير مربوطة بعد. أضف AI_API_KEY في متغيرات Railway.'});
+ const baseUrl=(process.env.AI_BASE_URL||'https://api.openai.com/v1').replace(/\/$/,'');
+ try{
+  const upstream=await fetch(baseUrl+'/chat/completions',{method:'POST',headers:{Authorization:'Bearer '+process.env.AI_API_KEY,'Content-Type':'application/json'},body:JSON.stringify({model:process.env.AI_MODEL||'gpt-4.1-mini',messages:[{role:'system',content:'أنت NEXORA AI، مساعد برمجة متخصص في JavaScript وDiscord.js وJSON. اشرح بالعربية بشكل واضح ومختصر، وقدّم كوداً صالحاً مع تحديد مكان وضعه. لا تطلب كلمات المرور أو التوكنات.'},{role:'user',content:'اسم الملف: '+String(filename).slice(0,160)+'\\nالكود الحالي:\\n'+String(code).slice(0,30000)+'\\n\\nالسؤال:\\n'+message.slice(0,8000)}],temperature:0.3})});
+  const data=await upstream.json().catch(()=>({}));if(!upstream.ok)return res.status(502).json({error:data?.error?.message||'تعذر الاتصال بمزود الذكاء الاصطناعي.'});
+  const answer=data?.choices?.[0]?.message?.content;if(!answer)return res.status(502).json({error:'وصل رد غير مكتمل من مزود AI.'});res.json({answer});
+ }catch{res.status(502).json({error:'تعذر الوصول إلى خدمة AI. تحقق من إعدادات الخادم.'});}
+});
+
+async function start(){
+ if(fs.existsSync(indexPath)){interfaceMode='production';app.use(express.static(distPath));app.get('*',(_req,res)=>res.sendFile(indexPath));}
+ else{console.warn('dist/index.html missing; enabling Vite middleware fallback.');const vite=await createViteServer({configFile:false,mode:'production',appType:'spa',server:{middlewareMode:true,hmr:false}});interfaceMode='vite-fallback';app.use(vite.middlewares);}
+ fs.mkdirSync(dataDir,{recursive:true});
+ app.listen(port,'0.0.0.0',()=>console.log('NEXORA '+interfaceMode+' listening on port '+port));
+}
+start().catch(error=>{console.error('NEXORA startup failed:',error);process.exit(1);});
