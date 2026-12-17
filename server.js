@@ -42,13 +42,16 @@ async function ensureRunner(userId){
   const suffix=crypto.createHash('sha256').update(userId).digest('hex').slice(0,10),name='nexora-bot-'+suffix,secret=crypto.randomBytes(32).toString('hex');
   const created=await railway('mutation($input:ServiceCreateInput!){serviceCreate(input:$input){id name}}',{input:{projectId,environmentId,name,source:{repo},branch}});
   const service=created.serviceCreate;
-  await railway('mutation($serviceId:String!,$environmentId:String!,$input:ServiceInstanceUpdateInput!){serviceInstanceUpdate(serviceId:$serviceId,environmentId:$environmentId,input:$input)}',{serviceId:service.id,environmentId,input:{rootDirectory:'bot-runtime',buildCommand:'npm install --omit=dev',startCommand:'npm start',healthcheckPath:'/health',healthcheckTimeout:100,restartPolicyType:'ALWAYS',restartPolicyMaxRetries:10,sleepApplication:false}});
+  await railway('mutation($serviceId:String!,$environmentId:String!,$input:ServiceInstanceUpdateInput!){serviceInstanceUpdate(serviceId:$serviceId,environmentId:$environmentId,input:$input)}',{serviceId:service.id,environmentId,input:{rootDirectory:'/bot-runtime',buildCommand:'npm install --omit=dev',startCommand:'npm start',healthcheckPath:'/health',healthcheckTimeout:100,restartPolicyType:'ALWAYS',restartPolicyMaxRetries:10,sleepApplication:false}});
   await railway('mutation($input:VolumeCreateInput!){volumeCreate(input:$input){id}}',{input:{projectId,serviceId:service.id,mountPath:'/data',name:'bot-data-'+suffix}});
   await railway('mutation($input:VariableCollectionUpsertInput!){variableCollectionUpsert(input:$input)}',{input:{projectId,environmentId,serviceId:service.id,variables:{BOT_OWNER_ID:userId,BOT_CONTROL_SECRET:secret,DATA_DIR:'/data'}}});
-  const domainData=await railway('mutation($input:ServiceDomainCreateInput!){serviceDomainCreate(input:$input){domain}}',{input:{serviceId:service.id,environmentId}});
+  const domainData=await railway('mutation($input:ServiceDomainCreateInput!){serviceDomainCreate(input:$input){domain}}',{input:{serviceId:service.id,environmentId,targetPort:3000}});
   const domain=domainData.serviceDomainCreate.domain;
   await railway('mutation($serviceId:String!,$environmentId:String!){serviceInstanceDeployV2(serviceId:$serviceId,environmentId:$environmentId)}',{serviceId:service.id,environmentId});
   const record={serviceId:service.id,name:service.name,domain,secret,createdAt:new Date().toISOString()};
+  const deadline=Date.now()+120000;let ready=false;
+  while(Date.now()<deadline){try{const health=await fetch('https://'+domain+'/health',{signal:AbortSignal.timeout(5000)});if(health.ok){ready=true;break;}}catch{}await new Promise(resolve=>setTimeout(resolve,3000));}
+  if(!ready)throw new Error('تم إنشاء خدمة البوت، لكنها لم تصبح جاهزة بعد. انتظر دقيقة ثم اضغط تشغيل مرة أخرى.');
   const next=readRegistry();next[userId]=record;saveRegistry(next);return record;
  })().finally(()=>locks.delete(userId));
  locks.set(userId,task);return task;
