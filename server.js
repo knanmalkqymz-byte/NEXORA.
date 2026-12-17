@@ -76,7 +76,7 @@ async function runnerRequest(record,route,body){
 }
 function validateBotFiles(files,entryFile){
  if(!Array.isArray(files)||!files.length||files.length>120)throw new Error('لا توجد ملفات مشروع صالحة للتشغيل.');
- const normalize=p=>String(p||'').trim().split(String.fromCharCode(92)).join('/').replace(/^(?:\.\/)+/,'');
+ const normalize=p=>String(p||'').trim().replace(/\\/g,'/').replace(/^(?:\.\/)+/,'').replace(/\/{2,}/g,'/');
  entryFile=normalize(entryFile);
  if(!/\.(?:js|mjs|cjs)$/i.test(entryFile)||entryFile.startsWith('/')||entryFile.split('/').some(p=>!p||p==='.'||p==='..'))throw new Error('اختر ملف JavaScript صالحاً من قائمة الملفات.');
  let size=0;const clean=files.map(file=>{
@@ -85,13 +85,14 @@ function validateBotFiles(files,entryFile){
   size+=Buffer.byteLength(file.content,'utf8');return {name,content:file.content};
  });
  if(size>4*1024*1024)throw new Error('حجم ملفات المشروع يتجاوز 4MB.');
- if(!clean.some(file=>file.name===entryFile))throw new Error('الملف المحدد غير موجود في المشروع.');
- return clean;
+ const selected=clean.find(file=>file.name.toLowerCase()===entryFile.toLowerCase());
+ if(!selected)throw new Error('الملف المحدد غير موجود. الملفات البرمجية المتاحة: '+(clean.filter(file=>/\.(?:js|mjs|cjs)$/i.test(file.name)).map(file=>file.name).join('، ')||'لا يوجد'));
+ return {files:clean,entryFile:selected.name};
 }
 app.get('/api/health',(_req,res)=>res.json({online:true,name:'NEXORA SERVER',service:'NEXORA API',runtime:'node',interfaceReady:interfaceMode!=='not-ready',interfaceMode,executionReady:Boolean(process.env.RAILWAY_API_TOKEN||process.env.RAILWAY_TOKEN)}));
 
 app.post('/api/bots/start',async(req,res)=>{
- try{const user=await verifyUser(req),{entryFile}=req.body||{},files=validateBotFiles(req.body?.files,entryFile);
+ try{const user=await verifyUser(req),validated=validateBotFiles(req.body?.files,req.body?.entryFile),{files,entryFile}=validated;
   const record=await ensureRunner(user.id);
   await runnerRequest(record,'/control/sync',{files});
   const result=await runnerRequest(record,'/control/start',{entryFile});
