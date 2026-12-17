@@ -365,3 +365,9 @@
 .hosted-runtime-logs{max-height:220px;min-height:90px;overflow:auto;margin:0;padding:10px;border:1px solid #2c3548;border-radius:7px;background:#080d17;color:#a8d8bb;white-space:pre-wrap;overflow-wrap:anywhere;font:10px/1.6 ui-monospace,monospace}
 .hosted-runtime>small{color:#7f8ba4;font-size:9px;line-height:1.6}
 @media(max-width:700px){.hosted-runtime{padding:9px;gap:7px}.hosted-runtime-logs{min-height:45px;max-height:95px;font-size:9px}.hosted-runtime-actions button{min-height:36px;font-size:10px}.hosted-runtime>small{font-size:8px}}
+
+.hosted-token-label{color:#aeb9ce;font-size:10px;font-weight:600}
+.hosted-token-input{width:100%;min-width:0;padding:10px;border:1px solid #39445a;border-radius:7px;background:#0c1220;color:#eef2ff;font:11px ui-monospace,monospace;outline:0}
+.hosted-token-input:focus{border-color:#8d7be4}
+.hosted-token-save{min-height:34px;padding:7px 10px;border:1px solid #4d4771;border-radius:7px;background:#292343;color:#ddd5ff;font-size:10px;cursor:pointer}
+.hosted-token-save:disabled{opacity:.45;cursor:not-allowed}
