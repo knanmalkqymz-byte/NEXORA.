@@ -78,6 +78,7 @@ export default function App(){
  const [resetBusy,setResetBusy]=useState(false);
  const [showFiles,setShowFiles]=useState(false);
  const [mobileSelectedFileId,setMobileSelectedFileId]=useState(null);
+ const [selectedFileIds,setSelectedFileIds]=useState([]);
  const [showMobileMenu,setShowMobileMenu]=useState(false);
  const ar=lang==='ar',t=(a,b)=>ar?a:b;
  useEffect(()=>{
@@ -351,6 +352,28 @@ async function signOut(){if(supabase)await supabase.auth.signOut();setUser(null)
    const item={id:Date.now()+Math.random(),name,content:''};
    setFiles(v=>[...v,item]);setActiveId(item.id);setNewName('');setShowNew(false);setShowFiles(false);
  }
+ function toggleMobileFile(id){
+   if(selectedFileIds.includes(id)){
+     setActiveId(id);setPage('editor');setMobileSelectedFileId(null);setSelectedFileIds([]);
+   }else{
+     setSelectedFileIds(v=>[...v,id]);setMobileSelectedFileId(id);
+   }
+ }
+ function selectAllMobileFiles(){setSelectedFileIds(files.map(file=>file.id));setMobileSelectedFileId(null);}
+ function deleteSelectedMobileFiles(){
+   if(!selectedFileIds.length)return;
+   setFiles(v=>v.filter(file=>!selectedFileIds.includes(file.id)));
+   if(selectedFileIds.includes(activeId))setActiveId(null);
+   setSelectedFileIds([]);setMobileSelectedFileId(null);
+   notify(t('تم حذف الملفات المحددة','Selected files deleted'));
+ }
+ async function copySelectedMobileFiles(){
+   const chosen=files.filter(file=>selectedFileIds.includes(file.id));
+   if(!chosen.length)return;
+   const content=chosen.map(file=>'// '+file.name+'\\n'+file.content).join('\\n\\n');
+   try{await navigator.clipboard.writeText(content);notify(t('تم نسخ محتوى الملفات','File contents copied'));}
+   catch{notify(t('تعذر النسخ. تحقق من صلاحية الحافظة','Clipboard access failed'));}
+ }
  function createFolder(e){
    e?.preventDefault();
    const name=newName.trim().replace(/^\/+|\/+$/g,'');
@@ -601,7 +624,8 @@ async function signOut(){if(supabase)await supabase.auth.signOut();setUser(null)
     {showFiles&&<><button type="button" className="mobile-file-backdrop" onClick={()=>setShowFiles(false)} aria-label={t('إغلاق قائمة الملفات','Close file list')}/><div className="mobile-file-list">
       <div className="mobile-file-heading"><b><FolderOpen size={15}/>{t('ملفات المشروع','PROJECT FILES')}</b><button onClick={()=>{setNewName('');setShowNew(true)}}><FilePlus2 size={16}/></button><button onClick={()=>{setNewName('');setShowFolderModal(true)}}><Folder size={16}/></button><button onClick={()=>setShowFiles(false)}><X size={16}/></button></div>
       {folders.map(folder=><div className="mobile-file-entry folder-entry" key={'folder-'+folder}><Folder size={15}/><span>{folder}</span></div>)}
-      {files.map(f=>{const Icon=iconFor(f.name);const selected=mobileSelectedFileId===f.id;return <button className={'mobile-file-entry '+(selected?'selected':'')} key={f.id} onClick={()=>{if(selected){setActiveId(f.id);setShowFiles(false);setMobileSelectedFileId(null)}else setMobileSelectedFileId(f.id)}}><Icon size={15}/><span>{f.name}</span>{selected&&<Check className="mobile-file-check" size={17}/>}</button>})}
+      <div className="mobile-file-actions"><button onClick={()=>selectedFileIds.length===files.length?setSelectedFileIds([]):selectAllMobileFiles()}><Check size={14}/>{t('تحديد الكل','Select all')}</button><button disabled={!selectedFileIds.length} onClick={deleteSelectedMobileFiles}><Trash2 size={14}/>{t('حذف','Delete')}</button><button disabled={!selectedFileIds.length} onClick={copySelectedMobileFiles}><FileCode2 size={14}/>{t('نسخ','Copy')}</button></div>
+      {files.map(f=>{const Icon=iconFor(f.name);const selected=selectedFileIds.includes(f.id);return <button className={'mobile-file-entry '+(selected?'selected':'')} key={f.id} onClick={()=>toggleMobileFile(f.id)}><span className={'mobile-file-checkbox '+(selected?'checked':'')}>{selected&&<Check size={13}/>}</span><Icon size={15}/><span>{f.name}</span></button>})}
       {!files.length&&!folders.length&&<p className="mobile-empty">{t('لا توجد ملفات بعد','No files yet')}</p>}
     </div></>}
     <div className="crumb">{active ? active.name.split('/').join('　›　') : t('ابدأ بإنشاء ملف جديد','Create a file to get started')}<span>{active?languageFor(active.name):'SHADOW CODE'}</span></div>
