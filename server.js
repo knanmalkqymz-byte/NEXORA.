@@ -85,7 +85,7 @@ function validateBotFiles(files,entryFile){
   size+=Buffer.byteLength(file.content,'utf8');return {name,content:file.content};
  });
  if(size>4*1024*1024)throw new Error('حجم ملفات المشروع يتجاوز 4MB.');
- const selected=clean.find(file=>file.name.toLowerCase()===entryFile.toLowerCase());
+ const selected=clean.find(file=>normalize(file.name).toLowerCase()===entryFile.toLowerCase());
  if(!selected)throw new Error('الملف المحدد غير موجود. الملفات البرمجية المتاحة: '+(clean.filter(file=>/\.(?:js|mjs|cjs)$/i.test(file.name)).map(file=>file.name).join('، ')||'لا يوجد'));
  return {files:clean,entryFile:selected.name};
 }
