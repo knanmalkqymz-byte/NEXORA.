@@ -40,8 +40,16 @@ async function ensureRunner(userId){
   const projectId=process.env.RAILWAY_PROJECT_ID,environmentId=process.env.RAILWAY_ENVIRONMENT_ID,repo=process.env.BOT_RUNTIME_REPO||'knanmalkqymz-byte/NEXORA.',branch=process.env.BOT_RUNTIME_BRANCH||'main';
   if(!projectId||!environmentId)throw new Error('إعدادات مشروع Railway ناقصة في nexora-web.');
   const suffix=crypto.createHash('sha256').update(userId).digest('hex').slice(0,10),name='nexora-bot-'+suffix,secret=crypto.randomBytes(32).toString('hex');
-  const created=await railway('mutation($input:ServiceCreateInput!){serviceCreate(input:$input){id name}}',{input:{projectId,environmentId,name,source:{repo},branch}});
-  const service=created.serviceCreate;
+  let service;
+  try{
+   const created=await railway('mutation($input:ServiceCreateInput!){serviceCreate(input:$input){id name}}',{input:{projectId,environmentId,name,source:{repo},branch}});
+   service=created.serviceCreate;
+  }catch(error){
+   if(!/already exists/i.test(error.message))throw error;
+   const found=await railway('query($projectId:String!){project(id:$projectId){services{edges{node{id name}}}}}',{projectId});
+   service=found?.project?.services?.edges?.map(edge=>edge.node).find(item=>item.name===name);
+   if(!service)throw error;
+  }
   await railway('mutation($serviceId:String!,$environmentId:String!,$input:ServiceInstanceUpdateInput!){serviceInstanceUpdate(serviceId:$serviceId,environmentId:$environmentId,input:$input)}',{serviceId:service.id,environmentId,input:{rootDirectory:'/bot-runtime',buildCommand:'npm install --omit=dev',startCommand:'npm start',healthcheckPath:'/health',healthcheckTimeout:100,restartPolicyType:'ALWAYS',restartPolicyMaxRetries:10,sleepApplication:false}});
   await railway('mutation($input:VolumeCreateInput!){volumeCreate(input:$input){id}}',{input:{projectId,serviceId:service.id,mountPath:'/data',name:'bot-data-'+suffix}});
   await railway('mutation($input:VariableCollectionUpsertInput!){variableCollectionUpsert(input:$input)}',{input:{projectId,environmentId,serviceId:service.id,variables:{BOT_OWNER_ID:userId,BOT_CONTROL_SECRET:secret,DATA_DIR:'/data',PORT:'3000'}}});
