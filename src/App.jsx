@@ -3,7 +3,7 @@ import BrowserRuntime from './BrowserRuntime.jsx';
 import HostedRuntime from './HostedRuntime.jsx';
 import Editor from '@monaco-editor/react';
 import { supabase } from './supabase.js';
-import { Bot, Braces, Check, ChevronDown, Code2, ExternalLink, FileCode2, FileJson, FilePlus2, FileText, Folder, FolderOpen, Languages, Menu, Play, Plus, RefreshCw, Save, Send, Search, Settings2, Sparkles, Square, Terminal, X, Zap, Trash2 } from 'lucide-react';
+import { Bot, Braces, Check, ChevronDown, Code2, ExternalLink, FileCode2, FileJson, FilePlus2, FileText, Folder, FolderOpen, Languages, Menu, Play, Plus, RefreshCw, Save, Send, Search, Settings2, Sparkles, Square, Terminal, X, Zap, Trash2, Upload } from 'lucide-react';
 
 const starterFiles = [{id:'welcome-readme',name:'README.md',content:'# SHADOW CODE Studio\\n\\nمرحباً بك! أنشئ ملفاتك من المستكشف، واكتب طلبك إلى SHADOW CODE AI ليقوم بإنشاء الملفات وتعديلها داخل مساحة العمل.\\n'}];
 const STORAGE_KEY = 'nexora.workspace.v1';
@@ -80,6 +80,7 @@ export default function App(){
  const [mobileSelectedFileId,setMobileSelectedFileId]=useState(null);
  const [selectedFileIds,setSelectedFileIds]=useState([]);
  const [showMobileMenu,setShowMobileMenu]=useState(false);
+ const uploadInputRef=useRef(null);
  const ar=lang==='ar',t=(a,b)=>ar?a:b;
  useEffect(()=>{
    if(!supabase){setAuthReady(true);setCloudReady(true);return;}
@@ -363,6 +364,19 @@ async function signOut(){if(supabase)await supabase.auth.signOut();setUser(null)
    const item={id:Date.now()+Math.random(),name,content:''};
    setFiles(v=>[...v,item]);setActiveId(item.id);setNewName('');setShowNew(false);setShowFiles(false);
  }
+ async function importFiles(event){
+   const picked=Array.from(event.target.files||[]);
+   if(!picked.length)return;
+   try{
+     const imported=await Promise.all(picked.map(async file=>({id:Date.now()+Math.random(),name:(file.webkitRelativePath||file.name).replace(/^\\/+/,''),content:await file.text()})));
+     const existing=new Set(files.map(file=>file.name));
+     const fresh=imported.filter(file=>!existing.has(file.name));
+     if(!fresh.length){notify(t('الملفات موجودة مسبقاً','These files already exist'));return;}
+     setFiles(v=>[...v,...fresh]);setActiveId(fresh[0].id);setPage('editor');setShowFiles(false);
+     notify(t('تم رفع '+fresh.length+' ملف وإضافتها للمشروع','Imported '+fresh.length+' files into project'));
+   }catch(err){notify(t('تعذر قراءة بعض الملفات','Could not read selected files'));}
+   finally{event.target.value='';}
+ }
  function toggleMobileFile(id){
    if(selectedFileIds.includes(id)){
      setActiveId(id);setPage('editor');setMobileSelectedFileId(null);setSelectedFileIds([]);
@@ -639,7 +653,7 @@ async function signOut(){if(supabase)await supabase.auth.signOut();setUser(null)
     {showFiles&&<><button type="button" className="mobile-file-backdrop" onClick={()=>setShowFiles(false)} aria-label={t('إغلاق قائمة الملفات','Close file list')}/><div className="mobile-file-list">
       <div className="mobile-file-heading"><b><FolderOpen size={15}/>{t('ملفات المشروع','PROJECT FILES')}</b><button onClick={()=>{setNewName('');setShowNew(true)}}><FilePlus2 size={16}/></button><button onClick={()=>{setNewName('');setShowFolderModal(true)}}><Folder size={16}/></button><button onClick={()=>setShowFiles(false)}><X size={16}/></button></div>
       {folders.map(folder=><div className="mobile-file-entry folder-entry" key={'folder-'+folder}><Folder size={15}/><span>{folder}</span></div>)}
-      <div className="mobile-file-actions"><button onClick={()=>selectedFileIds.length===files.length?setSelectedFileIds([]):selectAllMobileFiles()}><Check size={14}/>{t('تحديد الكل','Select all')}</button><button disabled={!selectedFileIds.length} onClick={deleteSelectedMobileFiles}><Trash2 size={14}/>{t('حذف','Delete')}</button><button disabled={!selectedFileIds.length} onClick={copySelectedMobileFiles}><FileCode2 size={14}/>{t('نسخ','Copy')}</button></div>
+      <div className="mobile-file-actions"><button onClick={()=>uploadInputRef.current?.click()}><Upload size={14}/>{t("رفع ملفات","Upload files")}</button><button onClick={()=>selectedFileIds.length===files.length?setSelectedFileIds([]):selectAllMobileFiles()}<Check size={14}/>{t('تحديد الكل','Select all')}</button><button disabled={!selectedFileIds.length} onClick={deleteSelectedMobileFiles}><Trash2 size={14}/>{t('حذف','Delete')}</button><button disabled={!selectedFileIds.length} onClick={copySelectedMobileFiles}><FileCode2 size={14}/>{t('نسخ','Copy')}</button></div>
       {files.map(f=>{const Icon=iconFor(f.name);const selected=selectedFileIds.includes(f.id);return <button className={'mobile-file-entry '+(selected?'selected':'')} key={f.id} onClick={()=>toggleMobileFile(f.id)}><span className={'mobile-file-checkbox '+(selected?'checked':'')}>{selected&&<Check size={13}/>}</span><Icon size={15}/><span>{f.name}</span></button>})}
       {!files.length&&!folders.length&&<p className="mobile-empty">{t('لا توجد ملفات بعد','No files yet')}</p>}
     </div></>}
@@ -657,6 +671,7 @@ async function signOut(){if(supabase)await supabase.auth.signOut();setUser(null)
     <HostedRuntime ref={hostedRuntimeRef} files={files} activeFileName={active?.name||''}/>
    </aside>
   </div>
+  <input ref={uploadInputRef} type="file" multiple hidden onChange={importFiles} />
   {showNew&&<div className="modal-backdrop" onClick={()=>setShowNew(false)}><form className="new-file-modal" onClick={e=>e.stopPropagation()} onSubmit={createFile}><button type="button" className="modal-close" onClick={()=>setShowNew(false)}><X size={17}/></button><h3>{t('إنشاء ملف جديد','Create new file')}</h3><p>{t('اكتب الاسم مع الامتداد، مثل index.js أو config.json','Enter a filename with extension, e.g. index.js or config.json')}</p><input autoFocus value={newName} onChange={e=>setNewName(e.target.value)} placeholder="index.js" /><button className="run" type="submit" disabled={!newName.trim()}><Plus size={15}/>{t('إنشاء الملف','Create file')}</button></form></div>}
   {showFolderModal&&<div className="modal-backdrop" onClick={()=>setShowFolderModal(false)}><form className="new-file-modal" onClick={e=>e.stopPropagation()} onSubmit={e=>{createFolder(e);setShowFolderModal(false)}}><button type="button" className="modal-close" onClick={()=>setShowFolderModal(false)}><X size={17}/></button><h3>{t('إنشاء مجلد جديد','Create new folder')}</h3><p>{t('اكتب اسم المجلد أو مساره مثل src/components','Enter a folder name or path, e.g. src/components')}</p><input autoFocus value={newName} onChange={e=>setNewName(e.target.value)} placeholder="src/components"/><button className="run" type="submit" disabled={!newName.trim()}><FolderOpen size={15}/>{t('إنشاء المجلد','Create folder')}</button></form></div>}
   {notice&&<div className="toast">{notice}</div>}
