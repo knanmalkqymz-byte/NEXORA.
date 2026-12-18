@@ -230,6 +230,17 @@ export default function App(){
    }
    setSaveState('saved');
  },[files,folders,activeId,messages,lang,theme,fontSize,wordWrap,user,cloudReady,cloudLoadError]);
+ async function signInWithDiscord(){
+  if(!supabase){setAuthError('إعدادات تسجيل الدخول غير مكتملة.');return;}
+  setAuthBusy(true);setAuthError('');
+  try{
+   const {error}=await supabase.auth.signInWithOAuth({
+    provider:'discord',
+    options:{scopes:'identify email',redirectTo:window.location.origin}
+   });
+   if(error)throw error;
+  }catch(error){setAuthError(error?.message||'تعذر تسجيل الدخول عبر Discord.');setAuthBusy(false);}
+ }
  async function authSubmit(e){
   e.preventDefault();
   if(!supabase){setAuthError('إعدادات Supabase غير مكتملة. راجع متغيرات Cloudflare ثم أعد النشر.');return;}
@@ -681,7 +692,8 @@ async function signOut(){if(supabase)await supabase.auth.signOut();setUser(null)
       <button type="button" className="nexora-auth-switch" disabled={authBusy} onClick={resendSignupOtp}>إعادة إرسال رسالة التأكيد</button>
       <button type="button" className="nexora-auth-switch" onClick={()=>{setAuthOtpPending(false);setAuthOtp('');setAuthError('')}}>رجوع</button>
      </> : <>
-      <input type="email" required value={authEmail} onChange={e=>setAuthEmail(e.target.value)} placeholder="البريد الإلكتروني" autoComplete="email"/>
+      <button type="button" disabled={authBusy} onClick={signInWithDiscord} style={{width:'100%',minHeight:46,marginBottom:14,border:0,borderRadius:9,background:'#5865F2',color:'#fff',fontWeight:700,cursor:'pointer',fontSize:15}}>تسجيل الدخول باستخدام Discord</button>
+     <input type="email" required value={authEmail} onChange={e=>setAuthEmail(e.target.value)} placeholder="البريد الإلكتروني" autoComplete="email"/>
       <input type="password" required minLength={6} value={authPassword} onChange={e=>setAuthPassword(e.target.value)} placeholder="كلمة المرور" autoComplete={authMode==='signup'?'new-password':'current-password'}/>
       <button className="run" disabled={authBusy} type="submit">{authBusy?'...':authMode==='signup'?'إنشاء الحساب':'تسجيل الدخول'}</button>
       {authMode==='signin'&&<button type="button" className="nexora-auth-switch" disabled={resetBusy||authBusy} onClick={()=>{setResetMode(true);setResetEmailSent(false);setAuthError('')}}>نسيت كلمة المرور؟ إعادة تعيين كلمة المرور</button>}
