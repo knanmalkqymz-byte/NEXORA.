@@ -542,3 +542,14 @@
  .mobile-menu-status{display:flex;justify-content:space-between;gap:8px;padding:10px 12px;margin:3px 0;color:#9fa7bd;background:#111624;border:1px solid #30354b;border-radius:8px;font-size:10px}
  .mobile-menu .mobile-menu-logout{color:#ffb8c0;border-color:#633d4b;background:#2b1b25}
 }
+
+
+/* Mobile settings menu button beside workspace controls and lower toolbar */
+@media(max-width:700px){
+ .app>header{height:76px!important;min-height:76px!important;overflow:visible!important}
+ .mobile-bot-toolbar{transform:translateY(20px)!important;max-width:calc(100vw - 12px)!important;gap:4px!important;flex-wrap:nowrap!important;overflow-x:auto;overflow-y:visible;scrollbar-width:none}
+ .mobile-bot-toolbar::-webkit-scrollbar{display:none}
+ .mobile-settings-button{display:grid;place-items:center;width:34px;height:34px;flex:0 0 34px;border:1px solid #7465b5;border-radius:9px;background:#302750;color:#eeeaff}
+ .layout{height:calc(100dvh - 76px - env(safe-area-inset-top))!important}
+}
+@media(max-width:380px){.mobile-settings-button{width:31px;height:32px;flex-basis:31px}}
