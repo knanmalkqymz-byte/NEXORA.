@@ -370,7 +370,7 @@ async function signOut(){if(supabase)await supabase.auth.signOut();setUser(null)
    const picked=Array.from(event.target.files||[]);
    if(!picked.length)return;
    try{
-     const imported=await Promise.all(picked.map(async file=>({id:Date.now()+Math.random(),name:(file.webkitRelativePath||file.name).replace(/^\\/+/,''),content:await file.text()})));
+     const imported=await Promise.all(picked.map(async file=>({id:Date.now()+Math.random(),name:(file.webkitRelativePath||file.name).replace(/^\/+/,''),content:await file.text()})));
      const existing=new Set(files.map(file=>file.name));
      const fresh=imported.filter(file=>!existing.has(file.name));
      if(!fresh.length){notify(t('الملفات موجودة مسبقاً','These files already exist'));return;}
