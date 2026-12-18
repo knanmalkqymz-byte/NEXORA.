@@ -545,7 +545,7 @@ async function signOut(){if(supabase)await supabase.auth.signOut();setUser(null)
  return <div className={'app '+(theme==='light'?'light-theme':'')} dir={ar?'rtl':'ltr'}>
   <header>
    <div className="brand"><span className="logo"><Zap size={20}/></span><div><b>SHADOW CODE</b><small>STUDIO</small></div></div>
-   <div className="mobile-bot-toolbar"><b className="mobile-bot-name">{active?.name||t("اختر ملف البوت","Select bot file")}</b><button className="mobile-nav-button" onClick={()=>setPage("files")}>{t("الملفات","Files")}</button><button className="mobile-nav-button" onClick={()=>setPage("dashboard")}>{t("لوحة تحكم","Dashboard")}</button><button className="mobile-nav-button" onClick={()=>setPage("editor")}>{t("المحرر","Editor")}</button><button className="mobile-run" onClick={()=>hostedRuntimeRef.current?.run()} disabled={!active?.name}>{t("تشغيل","Run")}</button><button className="mobile-stop" onClick={()=>hostedRuntimeRef.current?.stop()} disabled={!active?.name}>{t("إيقاف","Stop")}</button><button className="mobile-restart" onClick={()=>hostedRuntimeRef.current?.run()} disabled={!active?.name}>{t("إعادة تشغيل","Restart")}</button></div>
+   <div className="mobile-bot-toolbar"><b className="mobile-bot-name">{active?.name||t("اختر ملف البوت","Select bot file")}</b><button className="mobile-nav-button" onClick={()=>setPage("files")}>{t("الملفات","Files")}</button><button className="mobile-nav-button" onClick={()=>setPage("dashboard")}>{t("لوحة تحكم","Dashboard")}</button><button className="mobile-settings-button" onClick={()=>setShowMobileMenu(v=>!v)} aria-label={t("الإعدادات","Settings")} title={t("الإعدادات","Settings")}><Menu size={19}/></button><button className="mobile-nav-button" onClick={()=>setPage("editor")}>{t("المحرر","Editor")}</button><button className="mobile-run" onClick={()=>hostedRuntimeRef.current?.run()} disabled={!active?.name}>{t("تشغيل","Run")}</button><button className="mobile-stop" onClick={()=>hostedRuntimeRef.current?.stop()} disabled={!active?.name}>{t("إيقاف","Stop")}</button><button className="mobile-restart" onClick={()=>hostedRuntimeRef.current?.run()} disabled={!active?.name}>{t("إعادة تشغيل","Restart")}</button></div>
    <div className="project"><Folder size={15}/>{t('مشروع جديد','New project')}<ChevronDown size={14}/></div>
    <div className="spacer"/>
    <span className="online">● {user?t('حفظ سحابي تلقائي','Cloud auto-save'):t('حفظ تلقائي محلي','Auto-saved locally')}</span>{user&&<button className="ghost" onClick={signOut}>{t('تسجيل الخروج','Sign out')}</button>}
@@ -554,7 +554,7 @@ async function signOut(){if(supabase)await supabase.auth.signOut();setUser(null)
    <button className="ghost" onClick={()=>setShowNew(true)}><FilePlus2 size={16}/><span className="header-label">{t('ملف جديد','New file')}</span></button>
    <button className="run" onClick={()=>hostedRuntimeRef.current?.run()}><Play size={14}/>{t('تشغيل 24/7','Run 24/7')}</button>
    <a className="mobile-server-top" href="https://discord.gg/Raka8B3MT" target="_blank" rel="noreferrer">{t("رابط سيرفر الدسكورد","Discord server link")}</a>
-   <button className="mobile-menu-trigger" onClick={()=>setShowMobileMenu(v=>!v)} aria-label={t('القائمة','Menu')}><span></span><span></span><span></span></button>
+   
   </header>
   {showQuickOpen&&<div className="shortcut-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setShowQuickOpen(false);}}>
    <section className="shortcut-dialog">
