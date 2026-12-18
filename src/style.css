@@ -524,3 +524,11 @@
  .mobile-run,.mobile-stop,.mobile-restart{width:auto!important;min-width:0!important;height:32px!important;padding:0 8px!important;font-size:11px!important;white-space:nowrap}
  .mobile-server-top{display:flex;align-items:center;justify-content:center;width:auto!important;height:32px;padding:0 10px;font-size:12px;white-space:nowrap}
 }
+
+
+/* Slightly lower the mobile navigation controls */
+@media(max-width:700px){
+ .app>header{height:65px!important;min-height:65px!important}
+ .mobile-bot-toolbar{transform:translateY(5px)}
+ .layout{height:calc(100dvh - 65px - env(safe-area-inset-top))!important}
+}
