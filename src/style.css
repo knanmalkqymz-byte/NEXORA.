@@ -553,3 +553,11 @@
  .layout{height:calc(100dvh - 76px - env(safe-area-inset-top))!important}
 }
 @media(max-width:380px){.mobile-settings-button{width:31px;height:32px;flex-basis:31px}}
+
+
+/* Editor quick actions replacing the lower terminal panel */
+.editor-action-bar{display:flex;align-items:center;justify-content:flex-end;gap:9px;flex:0 0 44px;padding:6px 12px;background:#101421;border-top:1px solid #292d40}
+.editor-action-bar button,.editor-touch-menu button{display:flex;align-items:center;justify-content:center;gap:7px;min-height:32px;padding:6px 13px;border:1px solid #403866;border-radius:8px;background:#211d38;color:#ddd5ff;font-size:11px}
+.editor-touch-menu{position:fixed;z-index:9999;display:flex;gap:4px;padding:6px;background:#171b2a;border:1px solid #514779;border-radius:10px;box-shadow:0 12px 35px #000b}
+.editor-touch-menu button{min-height:34px;padding:6px 9px}
+@media(max-width:700px){.editor-action-bar{flex:0 0 46px;justify-content:stretch;padding:6px 9px}.editor-action-bar button{flex:1;min-height:34px;font-size:12px}}
