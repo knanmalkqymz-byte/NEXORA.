@@ -378,7 +378,7 @@ async function signOut(){if(supabase)await supabase.auth.signOut();setUser(null)
    setSelectedFileIds([]);setMobileSelectedFileId(null);
    notify(t('تم حذف الملفات المحددة','Selected files deleted'));
  }
- async async function copySelectedMobileFiles(){
+ async function copySelectedMobileFiles(){
    const chosen=files.filter(file=>selectedFileIds.includes(file.id));
    if(!chosen.length)return;
    const content=chosen.map(file=>'// '+file.name+'\n'+file.content).join('\n\n');
