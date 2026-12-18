@@ -645,13 +645,13 @@ async function signOut(){if(supabase)await supabase.auth.signOut();setUser(null)
     </section>
     <div className="tab">
      <button className="mobile-files" onClick={()=>setPage('files')} aria-label={t('قائمة الملفات','File list')} aria-expanded={showFiles}><Menu size={17}/><span>{t('الملفات','Files')}</span></button>
-     {active ? <><FileCode2 size={15}/>{active.name}</> : <><Code2 size={15}/>{t('محرر فارغ','Empty editor')}</>}
+     {active ? <><FileCode2 size={15}/><button className="small" title={t("رفع ملفات","Upload files")} onClick={()=>uploadInputRef.current?.click()}><Upload size={14}/></button>{active.name}</> : <><Code2 size={15}/>{t('محرر فارغ','Empty editor')}</>}
      <span className="spacer"/>
      <button className="small" disabled={!active} onClick={download}><Save size={15}/></button>
      <button className="small" onClick={addTerminal} title="New terminal"><Terminal size={15}/></button>
     </div>
     {showFiles&&<><button type="button" className="mobile-file-backdrop" onClick={()=>setShowFiles(false)} aria-label={t('إغلاق قائمة الملفات','Close file list')}/><div className="mobile-file-list">
-      <div className="mobile-file-heading"><b><FolderOpen size={15}/>{t('ملفات المشروع','PROJECT FILES')}</b><button title={t("رفع ملفات","Upload files")} onClick={()=>uploadInputRef.current?.click()}><Upload size={16}/></button><button onClick={()=>{setNewName('');setShowNew(true)}}><FilePlus2 size={16}/></button><button onClick={()=>{setNewName('');setShowFolderModal(true)}}><Folder size={16}/></button><button onClick={()=>setShowFiles(false)}><X size={16}/></button></div>
+      <div className="mobile-file-heading"><b><FolderOpen size={15}/>{t('ملفات المشروع','PROJECT FILES')}</b><button onClick={()=>{setNewName('');setShowNew(true)}}><FilePlus2 size={16}/></button><button onClick={()=>{setNewName('');setShowFolderModal(true)}}><Folder size={16}/></button><button onClick={()=>setShowFiles(false)}><X size={16}/></button></div>
       {folders.map(folder=><div className="mobile-file-entry folder-entry" key={'folder-'+folder}><Folder size={15}/><span>{folder}</span></div>)}
       <div className="mobile-file-actions"><button onClick={()=>selectedFileIds.length===files.length?setSelectedFileIds([]):selectAllMobileFiles()}<Check size={14}/>{t('تحديد الكل','Select all')}</button><button disabled={!selectedFileIds.length} onClick={deleteSelectedMobileFiles}><Trash2 size={14}/>{t('حذف','Delete')}</button><button disabled={!selectedFileIds.length} onClick={copySelectedMobileFiles}><FileCode2 size={14}/>{t('نسخ','Copy')}</button></div>
       {files.map(f=>{const Icon=iconFor(f.name);const selected=selectedFileIds.includes(f.id);return <button className={'mobile-file-entry '+(selected?'selected':'')} key={f.id} onClick={()=>toggleMobileFile(f.id)}><span className={'mobile-file-checkbox '+(selected?'checked':'')}>{selected&&<Check size={13}/>}</span><Icon size={15}/><span>{f.name}</span></button>})}
