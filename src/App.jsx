@@ -601,9 +601,13 @@ async function signOut(){if(supabase)await supabase.auth.signOut();setUser(null)
    <button onClick={()=>{setNewName('');setShowFolderModal(true);setShowMobileMenu(false)}}><FolderOpen size={18}/><span>{t('إنشاء مجلد','New folder')}</span></button>
    <button onClick={()=>{addTerminal();setShowMobileMenu(false)}}><Terminal size={18}/><span>{t('Terminal جديد','New terminal')}</span></button>
    <button onClick={()=>{setPage(page==='settings'?'editor':'settings');setShowMobileMenu(false)}}><Settings2 size={18}/><span>{t('الإعدادات','Settings')}</span></button>
+   <button onClick={()=>{setTheme(theme==='dark'?'light':'dark');setShowMobileMenu(false)}}><Zap size={18}/><span>{theme==='dark'?t('تغيير اللون إلى الفاتح','Switch to light theme'):t('تغيير اللون إلى الداكن','Switch to dark theme')}</span></button>
+   <button onClick={()=>{saveWorkspaceNow();setShowMobileMenu(false)}}><Save size={18}/><span>{t('حفظ مساحة العمل الآن','Save workspace now')}</span></button>
+   <button onClick={()=>{setPage('dashboard');setShowMobileMenu(false)}}><Code2 size={18}/><span>{t('لوحة التحكم','Dashboard')}</span></button>
    <button onClick={()=>{setLang(ar?'en':'ar');setShowMobileMenu(false)}}><Languages size={18}/><span>{ar?'English':'العربية'}</span></button>
    <a className="mobile-server-link" href="https://discord.gg/Raka8B3MT" target="_blank" rel="noreferrer"><ExternalLink size={18}/><span>{t('سيرفر الدعم','Support server')}</span></a>
-   {user&&<button onClick={()=>{signOut();setShowMobileMenu(false)}}><X size={18}/><span>{t('تسجيل الخروج','Sign out')}</span></button>}
+   <div className="mobile-menu-status"><span>{user?t('الحساب متصل','Account connected'):t('وضع محلي','Local mode')}</span><span>{theme==='dark'?t('المظهر الداكن','Dark theme'):t('المظهر الفاتح','Light theme')}</span></div>
+   {user&&<button className="mobile-menu-logout" onClick={()=>{signOut();setShowMobileMenu(false)}}><X size={18}/><span>{t('تسجيل الخروج','Sign out')}</span></button>}
   </nav></div>}
   <div className="layout">
    <aside className="rail"><FolderOpen/><Braces/><Code2/></aside>
