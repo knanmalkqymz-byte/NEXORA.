@@ -561,3 +561,14 @@
 .editor-touch-menu{position:fixed;z-index:9999;display:flex;gap:4px;padding:6px;background:#171b2a;border:1px solid #514779;border-radius:10px;box-shadow:0 12px 35px #000b}
 .editor-touch-menu button{min-height:34px;padding:6px 9px}
 @media(max-width:700px){.editor-action-bar{flex:0 0 46px;justify-content:stretch;padding:6px 9px}.editor-action-bar button{flex:1;min-height:34px;font-size:12px}}
+
+
+/* Terminal is docked directly beneath the runtime control panel */
+.assistant>.hosted-runtime{flex:1 1 auto;min-height:160px;overflow:auto}
+.dashboard-terminal{flex:0 0 210px;min-height:150px;max-height:38%;border-top:1px solid #30334a}
+.dashboard-terminal .terminal-tabs{flex-shrink:0}
+.dashboard-terminal .terminal-session{flex:1 1 auto;min-height:0;overflow:auto}
+@media(max-width:700px){
+ .layout:has(>main.dashboard-view)>.assistant .dashboard-terminal{flex:0 0 230px;min-height:190px;max-height:34vh;width:100%}
+ .layout:has(>main.dashboard-view)>.assistant>.hosted-runtime{flex:0 0 auto;min-height:0;overflow:visible}
+}
