@@ -3,7 +3,7 @@ import BrowserRuntime from './BrowserRuntime.jsx';
 import HostedRuntime from './HostedRuntime.jsx';
 import Editor from '@monaco-editor/react';
 import { supabase } from './supabase.js';
-import { Bot, Braces, Check, ChevronDown, Code2, ExternalLink, FileCode2, FileJson, FilePlus2, FileText, Folder, FolderOpen, Languages, Menu, Play, Plus, RefreshCw, Save, Send, Search, Settings2, Sparkles, Square, Terminal, X, Zap, Trash2, Upload } from 'lucide-react';
+import { Bot, Braces, Check, ChevronDown, Code2, ExternalLink, FileCode2, FileJson, FilePlus2, FileText, Folder, FolderOpen, Languages, Menu, Play, Plus, RefreshCw, Save, Send, Search, Settings2, Sparkles, Square, Terminal, X, Zap, Trash2, Upload, ClipboardPaste } from 'lucide-react';
 
 const starterFiles = [{id:'welcome-readme',name:'README.md',content:'# SHADOW CODE Studio\\n\\nمرحباً بك! أنشئ ملفاتك من المستكشف، واكتب طلبك إلى SHADOW CODE AI ليقوم بإنشاء الملفات وتعديلها داخل مساحة العمل.\\n'}];
 const STORAGE_KEY = 'nexora.workspace.v1';
@@ -79,6 +79,7 @@ export default function App(){
  const [showFiles,setShowFiles]=useState(false);
  const [mobileSelectedFileId,setMobileSelectedFileId]=useState(null);
  const [selectedFileIds,setSelectedFileIds]=useState([]);
+ const [mobileClipboard,setMobileClipboard]=useState([]);
  const [showMobileMenu,setShowMobileMenu]=useState(false);
  const uploadInputRef=useRef(null);
  const ar=lang==='ar',t=(a,b)=>ar?a:b;
@@ -395,9 +396,21 @@ async function signOut(){if(supabase)await supabase.auth.signOut();setUser(null)
  async function copySelectedMobileFiles(){
    const chosen=files.filter(file=>selectedFileIds.includes(file.id));
    if(!chosen.length)return;
-   const content=chosen.map(file=>'// '+file.name+'\n'+file.content).join('\n\n');
-   try{await navigator.clipboard.writeText(content);notify(t('تم نسخ محتوى الملفات','File contents copied'));}
-   catch{notify(t('تعذر النسخ. تحقق من صلاحية الحافظة','Clipboard access failed'));}
+   setMobileClipboard(chosen.map(({name,content})=>({name,content})));
+   try{await navigator.clipboard.writeText(chosen.map(file=>'// '+file.name+'\n'+file.content).join('\n\n'));}catch{}
+   notify(t('تم نسخ الملفات','Files copied'));
+ }
+ function pasteMobileFiles(){
+   if(!mobileClipboard.length)return;
+   const existing=new Set(files.map(file=>file.name));
+   const pasted=mobileClipboard.map(file=>{
+     const dot=file.name.lastIndexOf('.'),base=dot>0?file.name.slice(0,dot):file.name,ext=dot>0?file.name.slice(dot):'';
+     let name=file.name,n=1;
+     while(existing.has(name)){n++;name=`${base} - نسخة${n>2?' '+(n-1):''}${ext}`;}
+     existing.add(name);return {id:Date.now()+Math.random(),name,content:file.content};
+   });
+   setFiles(v=>[...v,...pasted]);setActiveId(pasted[0].id);setSelectedFileIds([]);setShowFiles(false);
+   notify(t('تم لصق '+pasted.length+' ملف','Pasted '+pasted.length+' files'));
  }
  function createFolder(e){
    e?.preventDefault();
@@ -651,9 +664,9 @@ async function signOut(){if(supabase)await supabase.auth.signOut();setUser(null)
      <button className="small" onClick={addTerminal} title="New terminal"><Terminal size={15}/></button>
     </div>
     {showFiles&&<><button type="button" className="mobile-file-backdrop" onClick={()=>setShowFiles(false)} aria-label={t('إغلاق قائمة الملفات','Close file list')}/><div className="mobile-file-list">
-      <div className="mobile-file-heading"><b><FolderOpen size={15}/>{t('ملفات المشروع','PROJECT FILES')}</b><button onClick={()=>{setNewName('');setShowNew(true)}}><FilePlus2 size={16}/></button><button onClick={()=>{setNewName('');setShowFolderModal(true)}}><Folder size={16}/></button><button onClick={()=>setShowFiles(false)}><X size={16}/></button></div>
+      <div className="mobile-file-heading"><b><FolderOpen size={15}/>{t('ملفات المشروع','PROJECT FILES')}</b><button title={t('رفع ملفات','Upload files')} onClick={()=>uploadInputRef.current?.click()}><Upload size={16}/></button><button onClick={()=>{setNewName('');setShowNew(true)}}><FilePlus2 size={16}/></button><button onClick={()=>{setNewName('');setShowFolderModal(true)}}><Folder size={16}/></button><button onClick={()=>setShowFiles(false)}><X size={16}/></button></div>
       {folders.map(folder=><div className="mobile-file-entry folder-entry" key={'folder-'+folder}><Folder size={15}/><span>{folder}</span></div>)}
-      <div className="mobile-file-actions"><button onClick={()=>selectedFileIds.length===files.length?setSelectedFileIds([]):selectAllMobileFiles()}<Check size={14}/>{t('تحديد الكل','Select all')}</button><button disabled={!selectedFileIds.length} onClick={deleteSelectedMobileFiles}><Trash2 size={14}/>{t('حذف','Delete')}</button><button disabled={!selectedFileIds.length} onClick={copySelectedMobileFiles}><FileCode2 size={14}/>{t('نسخ','Copy')}</button></div>
+      <div className="mobile-file-actions"><button disabled={!mobileClipboard.length} onClick={pasteMobileFiles}><ClipboardPaste size={14}/>{t('لصق','Paste')}</button><button disabled={!selectedFileIds.length} onClick={copySelectedMobileFiles}><FileCode2 size={14}/>{t('نسخ','Copy')}</button><button onClick={()=>selectedFileIds.length===files.length?setSelectedFileIds([]):selectAllMobileFiles()}><Check size={14}/>{t('تحديد الكل','Select all')}</button><button disabled={!selectedFileIds.length} onClick={deleteSelectedMobileFiles}><Trash2 size={14}/>{t('حذف','Delete')}</button></div>
       {files.map(f=>{const Icon=iconFor(f.name);const selected=selectedFileIds.includes(f.id);return <button className={'mobile-file-entry '+(selected?'selected':'')} key={f.id} onClick={()=>toggleMobileFile(f.id)}><span className={'mobile-file-checkbox '+(selected?'checked':'')}>{selected&&<Check size={13}/>}</span><Icon size={15}/><span>{f.name}</span></button>})}
       {!files.length&&!folders.length&&<p className="mobile-empty">{t('لا توجد ملفات بعد','No files yet')}</p>}
     </div></>}
