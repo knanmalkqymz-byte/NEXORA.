@@ -691,6 +691,10 @@ async function signOut(){if(supabase)await supabase.auth.signOut();setUser(null)
    <aside className="assistant">
     <div className="aihead"><span className="ai-logo"><Terminal size={17}/></span><div><b>SHADOW CODE RUNTIME</b><small>{t('إدارة تشغيل المشاريع','Project runtime')}</small></div><label>NODE.JS</label></div>
     <HostedRuntime ref={hostedRuntimeRef} files={files} activeFileName={active?.name||''}/>
+    <section className="terminal-dock dashboard-terminal">
+      <div className="terminal-tabs"><b><Terminal size={14}/> TERMINAL</b>{terminals.map(item=><button key={item.id} className={'terminal-tab '+(activeTerminal===item.id?'active':'')} onClick={()=>setActiveTerminal(item.id)}>{item.name}<span onClick={e=>{e.stopPropagation();removeTerminal(item.id)}}>×</span></button>)}<button className="terminal-add" onClick={addTerminal}><Plus size={14}/></button></div>
+      {terminals.map(item=><div key={item.id} className="terminal-session" style={{display:activeTerminal===item.id?'block':'none'}}><BrowserRuntime ref={node=>{if(node)runtimeRef.current[item.id]=node;else delete runtimeRef.current[item.id];}} files={files} folders={folders} activeFileName={active?.name||""} onWorkspaceChange={syncRuntimeWorkspace}/></div>)}
+    </section>
    </aside>
   </div>
   <input ref={uploadInputRef} type="file" multiple hidden onChange={importFiles} />
