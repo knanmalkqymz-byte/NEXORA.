@@ -80,6 +80,7 @@ export default function App(){
  const [mobileSelectedFileId,setMobileSelectedFileId]=useState(null);
  const [selectedFileIds,setSelectedFileIds]=useState([]);
  const [mobileClipboard,setMobileClipboard]=useState([]);
+ const [editorMenu,setEditorMenu]=useState(null);
  const [showMobileMenu,setShowMobileMenu]=useState(false);
  const uploadInputRef=useRef(null);
  const ar=lang==='ar',t=(a,b)=>ar?a:b;
@@ -400,6 +401,17 @@ async function signOut(){if(supabase)await supabase.auth.signOut();setUser(null)
    try{await navigator.clipboard.writeText(chosen.map(file=>'// '+file.name+'\n'+file.content).join('\n\n'));}catch{}
    notify(t('تم نسخ الملفات','Files copied'));
  }
+ async function pasteEditorText(){
+   try{const text=await navigator.clipboard.readText();if(!text)return;const editor=editorRef.current,selection=editor?.getSelection();if(editor&&selection)editor.executeEdits('paste',[{range:selection,text,forceMoveMarkers:true}]);setEditorMenu(null);}
+   catch{notify(t('تعذر اللصق. تحقق من صلاحية الحافظة','Paste unavailable. Check clipboard permission'));}
+ }
+ async function copyEditorText(){
+   const editor=editorRef.current,selection=editor?.getSelection(),text=selection&&editor.getModel()?.getValueInRange(selection);
+   if(!text)return;
+   try{await navigator.clipboard.writeText(text);notify(t('تم النسخ','Copied'));}catch{notify(t('تعذر النسخ','Copy unavailable'));}
+   setEditorMenu(null);
+ }
+ function selectAllEditorText(){editorRef.current?.getAction('editor.action.selectAll')?.run();setEditorMenu(null);}
  function pasteMobileFiles(){
    if(!mobileClipboard.length)return;
    const existing=new Set(files.map(file=>file.name));
@@ -671,12 +683,9 @@ async function signOut(){if(supabase)await supabase.auth.signOut();setUser(null)
       {!files.length&&!folders.length&&<p className="mobile-empty">{t('لا توجد ملفات بعد','No files yet')}</p>}
     </div></>}
     <div className="crumb">{active ? active.name.split('/').join('　›　') : t('ابدأ بإنشاء ملف جديد','Create a file to get started')}<span>{active?languageFor(active.name):'SHADOW CODE'}</span></div>
-    {active ? <div className="editor monaco-editor-wrap"><Editor height="100%" language={monacoLanguage(active.name)} theme={theme==='light'?'light':'vs-dark'} value={active.content} onChange={value=>updateCode(value ?? '')} onMount={(editor,monaco)=>{editorRef.current=editor;editor.onDidBlurEditorWidget(()=>saveWorkspaceNow());editor.addCommand(monaco.KeyMod.CtrlCmd|monaco.KeyCode.KeyS,()=>saveWorkspaceNow());}} options={{fontSize, minimap:{enabled:true}, wordWrap:wordWrap?'on':'off', automaticLayout:true, tabSize:2, scrollBeyondLastLine:false, padding:{top:12}, fontFamily:"'IBM Plex Mono', monospace", smoothScrolling:true, cursorBlinking:'smooth', renderLineHighlight:'all', contextmenu:true, selectionClipboard:true, readOnly:false, copyWithSyntaxHighlighting:false}} /></div> :
+    {active ? <><div className="editor monaco-editor-wrap"><Editor height="100%" language={monacoLanguage(active.name)} theme={theme==='light'?'light':'vs-dark'} value={active.content} onChange={value=>updateCode(value ?? '')} onMouseDown={e=>{const ev=e.event.browserEvent;if(ev.detail===2)setEditorMenu({x:Math.min(ev.clientX,window.innerWidth-170),y:Math.min(ev.clientY,window.innerHeight-55)});}} onMount={(editor,monaco)=>{editorRef.current=editor;editor.onDidBlurEditorWidget(()=>saveWorkspaceNow());editor.addCommand(monaco.KeyMod.CtrlCmd|monaco.KeyCode.KeyS,()=>saveWorkspaceNow());}} options={{fontSize, minimap:{enabled:true}, wordWrap:wordWrap?'on':'off', automaticLayout:true, tabSize:2, scrollBeyondLastLine:false, padding:{top:12}, fontFamily:"'IBM Plex Mono', monospace", smoothScrolling:true, cursorBlinking:'smooth', renderLineHighlight:'all', contextmenu:true, selectionClipboard:true, readOnly:false, copyWithSyntaxHighlighting:false}} /></div><div className="editor-action-bar"><button onClick={selectAllEditorText}><Check size={15}/>{t('تحديد الكل','Select all')}</button><button onClick={pasteEditorText}><ClipboardPaste size={15}/>{t('لصق','Paste')}</button></div>{editorMenu&&<div className="editor-touch-menu" style={{left:editorMenu.x,top:editorMenu.y}}><button onClick={pasteEditorText}><ClipboardPaste size={14}/>{t('لصق','Paste')}</button><button onClick={copyEditorText}><FileCode2 size={14}/>{t('نسخ','Copy')}</button><button onClick={selectAllEditorText}><Check size={14}/>{t('تحديد الكل','Select all')}</button><button onClick={()=>setEditorMenu(null)}><X size={14}/>{t('إغلاق','Close')}</button></div>}</> :
       <div className="blank-state"><div className="blank-icon"><Braces size={30}/></div><h2>{t('مساحة عملك جاهزة','Your workspace is ready')}</h2><p>{t('ابدأ بإنشاء ملف JavaScript أو JSON أو أي ملف تحتاجه.','Create a JavaScript, JSON, or any file you need to begin.')}</p><button className="run" onClick={()=>setShowNew(true)}><Plus size={15}/>{t('إنشاء أول ملف','Create your first file')}</button></div>}
-    <section className="terminal-dock">
-      <div className="terminal-tabs"><b><Terminal size={14}/> TERMINAL</b><span className="mobile-active-file">{active?.name||t('اختر ملفاً','Select a file')}</span><div className="mobile-control-actions"><button className="mobile-control-run" onClick={()=>hostedRuntimeRef.current?.run()} disabled={!active?.name}><Play size={13}/>{t('تشغيل','Run')}</button><button className="mobile-control-stop" onClick={()=>hostedRuntimeRef.current?.stop()} disabled={!active?.name}><Square size={12}/>{t('إيقاف','Stop')}</button></div>{terminals.map(item=><button key={item.id} className={'terminal-tab '+(activeTerminal===item.id?'active':'')} onClick={()=>setActiveTerminal(item.id)}>{item.name}<span onClick={e=>{e.stopPropagation();removeTerminal(item.id)}}>×</span></button>)}<button className="terminal-add" onClick={addTerminal}><Plus size={14}/>{t('إنشاء Terminal جديد','New terminal')}</button></div>
-      {terminals.map(item=><div key={item.id} className="terminal-session" style={{display:activeTerminal===item.id?'block':'none'}}><BrowserRuntime ref={node=>{if(node)runtimeRef.current[item.id]=node;else delete runtimeRef.current[item.id];}} files={files} folders={folders} activeFileName={active?.name||""} onWorkspaceChange={syncRuntimeWorkspace}/></div>)}
-    </section>
+
     <footer>{active?languageFor(active.name):'SHADOW CODE'}<span>UTF-8</span><span>{saveState==='saved'?t('تم الحفظ','Saved'):saveState==='syncing'?t('جارٍ الحفظ...','Saving...'):t('تعذر الحفظ','Save error')}</span><span> {files.length} {t('ملفات','files')} </span></footer>
    </main>
    <aside className="assistant">
