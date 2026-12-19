@@ -595,3 +595,76 @@
 
 /* Nested explorer tree and item menus */
 .tree-row{position:relative;gap:2px;min-height:30px}.tree-row .file{padding:6px 4px;gap:7px}.tree-row .file span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tree-toggle{display:grid;place-items:center;flex:0 0 18px;width:18px;height:24px;padding:0;border:0;background:transparent;color:#8d96ad}.tree-toggle:hover{color:#fff}.tree-spacer{flex:0 0 18px}.tree-menu{position:absolute;z-index:50;inset-inline-end:5px;top:27px;min-width:145px;padding:5px;background:#191d2c;border:1px solid #45415f;border-radius:8px;box-shadow:0 10px 28px #0009;display:grid;gap:3px}.tree-menu button{display:flex;align-items:center;gap:8px;border:0;border-radius:5px;background:transparent;color:#d5d8e5;padding:8px 9px;text-align:start;font-size:11px}.tree-menu button:hover{background:#302a4c}.tree-menu button:last-child{color:#ff9292}
+
+
+/* Mobile editor: allow natural horizontal and vertical code scrolling */
+@media(max-width:700px){
+ .monaco-editor-wrap>.mobile-native-editor{
+  overflow-x:auto!important;overflow-y:auto!important;
+  white-space:pre!important;word-break:normal!important;overflow-wrap:normal!important;
+  touch-action:pan-x pan-y!important;overscroll-behavior:contain;
+  -webkit-overflow-scrolling:touch;direction:ltr!important;text-align:left!important;
+  unicode-bidi:isolate;writing-mode:horizontal-tb;
+ }
+ .mobile-bot-toolbar .mobile-run,.mobile-bot-toolbar .mobile-stop,.mobile-bot-toolbar .mobile-restart{
+  display:grid!important;place-items:center!important;width:36px!important;min-width:36px!important;
+  height:36px!important;padding:0!important;border-radius:9px!important;flex:0 0 36px!important;
+ }
+ .mobile-bot-toolbar .mobile-run{background:#176b43!important;color:#eafff2!important;border:1px solid #25885a!important}
+ .mobile-bot-toolbar .mobile-restart{background:#263653!important;color:#c9ddff!important;border:1px solid #405a80!important}
+ .mobile-bot-toolbar .mobile-stop{background:#442630!important;color:#ffc2ca!important;border:1px solid #75404d!important}
+ .mobile-bot-toolbar .mobile-run:disabled,.mobile-bot-toolbar .mobile-stop:disabled,.mobile-bot-toolbar .mobile-restart:disabled{opacity:.35}
+}
+
+/* Bot-Hosting inspired mobile file manager */
+.file-list-columns{display:none}
+@media(max-width:700px){
+ .layout:has(>main.files-view)>.files{padding:0!important;background:#101321!important}
+ .layout:has(>main.files-view)>.files .section{
+  display:flex;align-items:center;gap:10px;padding:16px!important;min-height:66px;
+  border-bottom:1px solid #292e43;background:#171a2b!important;font-size:16px!important;
+ }
+ .layout:has(>main.files-view)>.files .section .explorer-actions{margin-inline-start:auto;display:flex;gap:8px}
+ .layout:has(>main.files-view)>.files .section .explorer-actions button{
+  width:42px;height:42px;border:1px solid #343a54;border-radius:11px;background:#191e30;color:#b9b4d7
+ }
+ .layout:has(>main.files-view)>.files .workspace{display:block;padding:15px 18px 8px;font-size:12px;color:#aeb6ca}
+ .layout:has(>main.files-view)>.files .file-list-columns{
+  display:grid;grid-template-columns:minmax(0,1fr) 64px 78px;gap:8px;
+  padding:11px 18px;color:#929bb2;font-size:11px;border-bottom:1px solid #2a3043;
+ }
+ .layout:has(>main.files-view)>.files .file-row{
+  display:flex;align-items:center;gap:9px;min-height:62px!important;padding:5px 12px;
+  border-bottom:1px solid #252b3e!important;background:#15192a;
+ }
+ .layout:has(>main.files-view)>.files .file-row .tree-toggle{flex:0 0 20px}
+ .layout:has(>main.files-view)>.files .file-row .file{
+  display:flex;align-items:center;flex:1;min-width:0;min-height:48px!important;
+  padding:8px!important;border:0;background:transparent;font-size:14px!important;
+ }
+ .layout:has(>main.files-view)>.files .file-row .file span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .layout:has(>main.files-view)>.files .file-row .delete-file{
+  display:grid;place-items:center;width:34px;height:38px;flex:0 0 34px;
+  border:0;border-radius:8px;background:transparent;color:#8e98b0;
+ }
+ .layout:has(>main.files-view)>.files .file-row .tree-menu{inset-inline-end:42px;top:40px}
+ .layout:has(>main.files-view)>.files .safe{margin:16px;padding:12px;border:1px solid #30364c;border-radius:9px;background:#171c2d}
+}
+
+/* Dashboard terminal input is prominent and usable on touch screens */
+.dashboard-terminal .terminal-command-form{
+ display:flex;align-items:center;gap:8px;min-height:44px;padding:6px 9px;
+ border:1px solid #39445d;border-radius:9px;background:#0c1220;
+}
+.dashboard-terminal .terminal-command-form input{min-width:0;flex:1;color:#e6eaf5;background:transparent;font-size:12px}
+.dashboard-terminal .terminal-command-form button{display:grid;place-items:center;width:34px;height:32px;border:1px solid #4d4771;border-radius:7px;background:#292343;color:#ddd5ff}
+@media(max-width:700px){
+ .layout:has(>main.dashboard-view)>.assistant .dashboard-terminal{
+  flex:1 1 auto!important;min-height:270px!important;max-height:none!important;width:100%;
+ }
+ .layout:has(>main.dashboard-view)>.assistant .dashboard-terminal .terminal-session{
+  min-height:170px;display:flex!important;flex-direction:column;overflow:auto;
+ }
+ .layout:has(>main.dashboard-view)>.assistant .browser-runtime-logs{min-height:110px;max-height:30vh}
+ .layout:has(>main.dashboard-view)>.assistant .terminal-command-form{min-height:48px}
+}
