@@ -3,7 +3,7 @@ import BrowserRuntime from './BrowserRuntime.jsx';
 import HostedRuntime from './HostedRuntime.jsx';
 import Editor from '@monaco-editor/react';
 import { supabase } from './supabase.js';
-import { Bot, Braces, Check, ChevronDown, Code2, ExternalLink, FileCode2, FileJson, FilePlus2, FileText, Folder, FolderOpen, Languages, Menu, Play, Plus, RefreshCw, Save, Send, Search, Settings2, Sparkles, Square, Terminal, X, Zap, Trash2, Upload, ClipboardPaste } from 'lucide-react';
+import { Bot, Braces, Check, ChevronDown, ChevronRight, MoreVertical, Pencil, Code2, ExternalLink, FileCode2, FileJson, FilePlus2, FileText, Folder, FolderOpen, Languages, Menu, Play, Plus, RefreshCw, Save, Send, Search, Settings2, Sparkles, Square, Terminal, X, Zap, Trash2, Upload, ClipboardPaste } from 'lucide-react';
 
 const starterFiles = [{id:'welcome-readme',name:'README.md',content:'# SHADOW CODE Studio\\n\\nمرحباً بك! أنشئ ملفاتك من المستكشف، واكتب طلبك إلى SHADOW CODE AI ليقوم بإنشاء الملفات وتعديلها داخل مساحة العمل.\\n'}];
 const STORAGE_KEY = 'nexora.workspace.v1';
@@ -42,6 +42,10 @@ export default function App(){
  const [showNew,setShowNew]=useState(false);
  const [newFileFolder,setNewFileFolder]=useState('');
  const [showFolderModal,setShowFolderModal]=useState(false);
+ const [expandedFolders,setExpandedFolders]=useState([]);
+ const [fileMenu,setFileMenu]=useState(null);
+ const [renameTarget,setRenameTarget]=useState(null);
+ const [renameValue,setRenameValue]=useState('');
  const [showQuickOpen,setShowQuickOpen]=useState(false);
  const [quickOpenQuery,setQuickOpenQuery]=useState('');
  const [showGlobalSearch,setShowGlobalSearch]=useState(false);
@@ -342,6 +346,11 @@ async function completePasswordReset(e){
 }
 async function signOut(){if(supabase)await supabase.auth.signOut();setUser(null);setCloudReady(true);}
  const active=files.find(f=>f.id===activeId)||null;
+ const folderVisible=folder=>folder.split('/').slice(0,-1).every((_,i)=>expandedFolders.includes(folder.split('/').slice(0,i+1).join('/')));
+ const fileVisible=file=>file.name.split('/').slice(0,-1).every((_,i)=>expandedFolders.includes(file.name.split('/').slice(0,i+1).join('/')));
+ function toggleFolder(folder){setExpandedFolders(v=>v.includes(folder)?v.filter(x=>x!==folder):[...v,folder]);}
+ function renameItem(){const next=renameValue.trim();if(!renameTarget||!next||next.includes('/'))return;const old=renameTarget.path;const target=(old.includes('/')?old.slice(0,old.lastIndexOf('/')+1):'')+next;if(files.some(f=>f.name===target)||folders.includes(target)){notify(t('يوجد عنصر بهذا الاسم','An item with this name already exists'));return;}if(renameTarget.type==='file')setFiles(v=>v.map(f=>f.id===renameTarget.id?{...f,name:target}:f));else{setFolders(v=>v.map(x=>x===old?target:x.startsWith(old+'/')?target+x.slice(old.length):x));setFiles(v=>v.map(f=>f.name.startsWith(old+'/')?{...f,name:target+f.name.slice(old.length)}:f));setExpandedFolders(v=>v.map(x=>x===old?target:x.startsWith(old+'/')?target+x.slice(old.length):x));}setRenameTarget(null);setFileMenu(null);}
+ function deleteTree(type,path,id){if(type==='file'){setFiles(v=>v.filter(f=>f.id!==id));if(activeId===id)setActiveId(null);}else{setFolders(v=>v.filter(x=>x!==path&&!x.startsWith(path+'/')));setFiles(v=>v.filter(f=>!f.name.startsWith(path+'/')));setExpandedFolders(v=>v.filter(x=>x!==path&&!x.startsWith(path+'/')));if(active?.name.startsWith(path+'/'))setActiveId(null);}setFileMenu(null);notify(t('تم الحذف','Deleted'));}
  const lineCount=active ? Math.max(1,active.content.split('\n').length) : 0;
  function notify(msg){setNotice(msg);window.setTimeout(()=>setNotice(''),2600)}
  async function checkServer(){
@@ -654,10 +663,10 @@ async function signOut(){if(supabase)await supabase.auth.signOut();setUser(null)
    <aside className="files">
     <div className="section">{t('المستكشف','EXPLORER')}<button className="mobile-files-back" onClick={()=>setPage('editor')}><Code2 size={14}/>{t('العودة للمحرر','Back to editor')}</button><div className="explorer-actions"><button className="small" onClick={()=>{setNewName('');setShowNew(true)}} title={t('ملف جديد','New file')}><FilePlus2 size={14}/></button><button className="small" onClick={()=>{setNewName('');setShowFolderModal(true)}} title={t('مجلد جديد','New folder')}><FolderOpen size={14}/></button></div></div>
     <b className="workspace">⌄ {t('مساحة العمل','WORKSPACE')}</b>
-    {folders.map(folder=><div className="file-row" key={'folder-'+folder}><span className="file folder-entry" style={{paddingInlineStart:8+(folder.split('/').length-1)*12}}><Folder size={15}/>{folder}</span><button className="folder-add" title={t('إنشاء ملف داخل هذا المجلد','Create file in this folder')} onClick={()=>{setNewName('');setNewFileFolder(folder);setShowNew(true)}}><FilePlus2 size={14}/></button><button className="delete-file" title={t('حذف المجلد','Delete folder')} onClick={()=>{setFolders(v=>v.filter(x=>x!==folder&&!x.startsWith(folder+'/')));setFiles(v=>v.filter(x=>!x.name.startsWith(folder+'/')));if(active&&active.name.startsWith(folder+'/'))setActiveId(null)}}><Trash2 size={13}/></button></div>)}
-    {files.length===0 && folders.length===0 ? <div className="empty-files">{t('لا توجد ملفات بعد','No files yet')}<button onClick={()=>setShowNew(true)}><Plus size={13}/>{t('إنشاء ملف','Create file')}</button></div> :
-      files.map(f=>{const Icon=iconFor(f.name);return <div className="file-row" key={f.id}><button className={'file '+(activeId===f.id?'chosen':'')} style={{paddingInlineStart:8+(f.name.split('/').length-1)*12}} onClick={()=>{setActiveId(f.id);setShowFiles(false);setMobileSelectedFileId(null);setPage("editor")}}><Icon size={15}/>{f.name}</button><button className="delete-file" title={t('حذف','Delete')} onClick={()=>{setFiles(v=>v.filter(x=>x.id!==f.id));if(activeId===f.id)setActiveId(null)}}><Trash2 size={13}/></button></div>})}
-    <div className="safe">◇ {t('حفظ تلقائي على هذا الجهاز','Auto-save on this device')}</div>
+    {[...folders].sort((a,b)=>a.split('/').length-b.split('/').length||a.localeCompare(b)).filter(folderVisible).map(folder=>{const opened=expandedFolders.includes(folder);const label=folder.split('/').pop();return <div className="file-row tree-row" key={'folder-'+folder}><button className="tree-toggle" onClick={()=>toggleFolder(folder)}>{opened?<ChevronDown size={14}/>:<ChevronRight size={14}/>}</button><button className="file folder-entry" onClick={()=>toggleFolder(folder)}><Folder size={15}/><span>{label}</span></button><button className="folder-add" onClick={()=>{setNewName('');setNewFileFolder(folder);setShowNew(true)}}><FilePlus2 size={14}/></button><button className="delete-file" onClick={()=>setFileMenu(fileMenu?.path===folder?null:{type:'folder',path:folder})}><MoreVertical size={15}/></button>{fileMenu?.path===folder&&<div className="tree-menu"><button onClick={()=>{setRenameTarget({type:'folder',path:folder});setRenameValue(label);setFileMenu(null)}}><Pencil size={13}/>{t('تعديل الاسم','Rename')}</button><button onClick={()=>deleteTree('folder',folder)}><Trash2 size={13}/>{t('حذف المجلد','Delete folder')}</button></div>}</div>})}
+     {files.length===0 && folders.length===0 ? <div className="empty-files">{t('لا توجد ملفات بعد','No files yet')}<button onClick={()=>setShowNew(true)}><Plus size={13}/>{t('إنشاء ملف','Create file')}</button></div> :
+       [...files].sort((a,b)=>a.name.localeCompare(b.name)).filter(fileVisible).map(f=>{const Icon=iconFor(f.name);return <div className="file-row tree-row" key={f.id}><span className="tree-spacer"/><button className={'file '+(activeId===f.id?'chosen':'')} onClick={()=>{setActiveId(f.id);setShowFiles(false);setMobileSelectedFileId(null);setPage("editor")}}><Icon size={15}/><span>{f.name.split('/').pop()}</span></button><button className="delete-file" onClick={()=>setFileMenu(fileMenu?.id===f.id?null:{type:'file',id:f.id,path:f.name})}><MoreVertical size={15}/></button>{fileMenu?.id===f.id&&<div className="tree-menu"><button onClick={()=>{setRenameTarget({type:'file',id:f.id,path:f.name});setRenameValue(f.name.split('/').pop());setFileMenu(null)}}><Pencil size={13}/>{t('تعديل الاسم','Rename')}</button><button onClick={()=>deleteTree('file',f.name,f.id)}><Trash2 size={13}/>{t('حذف الملف','Delete file')}</button></div>}</div>})}
+     <div className="safe">◇ {t('حفظ تلقائي على هذا الجهاز','Auto-save on this device')}</div>
    </aside>
    <main className={page==='settings'?'settings-view':page==='dashboard'?'dashboard-view':page==='files'?'files-view':'editor-view'}>
     <section className="settings-page">
@@ -700,6 +709,7 @@ async function signOut(){if(supabase)await supabase.auth.signOut();setUser(null)
   </div>
   <input ref={uploadInputRef} type="file" multiple hidden onChange={importFiles} />
   {showNew&&<div className="modal-backdrop" onClick={()=>{setNewFileFolder('');setShowNew(false)}}><form className="new-file-modal" onClick={e=>e.stopPropagation()} onSubmit={createFile}><button type="button" className="modal-close" onClick={()=>{setNewFileFolder('');setShowNew(false)}}><X size={17}/></button><h3>{t('إنشاء ملف جديد','Create new file')}</h3>{newFileFolder&&<p>{t('داخل المجلد: ','Inside folder: ')}{newFileFolder}</p>}<p>{t('اكتب الاسم مع الامتداد، مثل index.js أو config.json','Enter a filename with extension, e.g. index.js or config.json')}</p><input autoFocus value={newName} onChange={e=>setNewName(e.target.value)} placeholder="index.js" /><button className="run" type="submit" disabled={!newName.trim()}><Plus size={15}/>{t('إنشاء الملف','Create file')}</button></form></div>}
+  {renameTarget&&<div className="modal-backdrop" onClick={()=>setRenameTarget(null)}><form className="new-file-modal" onClick={e=>e.stopPropagation()} onSubmit={e=>{e.preventDefault();renameItem()}}><button type="button" className="modal-close" onClick={()=>setRenameTarget(null)}><X size={17}/></button><h3>{t('تعديل الاسم','Rename')}</h3><input autoFocus value={renameValue} onChange={e=>setRenameValue(e.target.value)} /><button className="run" type="submit" disabled={!renameValue.trim()}><Pencil size={14}/>{t('حفظ الاسم','Save name')}</button></form></div>}
   {showFolderModal&&<div className="modal-backdrop" onClick={()=>setShowFolderModal(false)}><form className="new-file-modal" onClick={e=>e.stopPropagation()} onSubmit={e=>{createFolder(e);setShowFolderModal(false)}}><button type="button" className="modal-close" onClick={()=>setShowFolderModal(false)}><X size={17}/></button><h3>{t('إنشاء مجلد جديد','Create new folder')}</h3><p>{t('اكتب اسم المجلد أو مساره مثل src/components','Enter a folder name or path, e.g. src/components')}</p><input autoFocus value={newName} onChange={e=>setNewName(e.target.value)} placeholder="src/components"/><button className="run" type="submit" disabled={!newName.trim()}><FolderOpen size={15}/>{t('إنشاء المجلد','Create folder')}</button></form></div>}
   {notice&&<div className="toast">{notice}</div>}
 
