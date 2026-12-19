@@ -99,9 +99,14 @@ app.post('/api/bots/start',async(req,res)=>{
   res.json({ok:true,runner:record.name,...result});
  }catch(error){res.status(400).json({error:error.message||'تعذر تشغيل البوت.'});}
 });
+app.get('/api/bots/env',async(req,res)=>{
+ try{const user=await verifyUser(req),record=readRegistry()[user.id];if(!record)return res.json({variables:{}});const result=await runnerRequest(record,'/control/env');res.json(result);}
+ catch(error){res.status(400).json({error:error.message||'تعذر تحميل متغيرات البيئة.'});}
+});
 app.post('/api/bots/env',async(req,res)=>{
  try{
   const user=await verifyUser(req),record=await ensureRunner(user.id),variables=req.body?.variables||{};
+  if(!variables||typeof variables!=='object'||Array.isArray(variables)||Object.keys(variables).length>60)throw new Error('قائمة متغيرات البيئة غير صالحة.');
   const clean={};
   for(const [key,value] of Object.entries(variables)){
    if(!/^[A-Z][A-Z0-9_]{0,63}$/.test(key)||['BOT_CONTROL_SECRET','BOT_OWNER_ID','BOT_ENV_JSON','RAILWAY_TOKEN','PORT','DATA_DIR'].includes(key))throw new Error('اسم متغير بيئة غير مسموح.');
@@ -109,8 +114,10 @@ app.post('/api/bots/env',async(req,res)=>{
    clean[key]=value;
   }
   const projectId=process.env.RAILWAY_PROJECT_ID,environmentId=process.env.RAILWAY_ENVIRONMENT_ID;
-  await railway('mutation($input:VariableCollectionUpsertInput!){variableCollectionUpsert(input:$input)}',{input:{projectId,environmentId,serviceId:record.serviceId,variables:{BOT_ENV_JSON:JSON.stringify(clean)}}});
-  res.json({ok:true,message:'تم حفظ متغيرات البيئة في إعدادات Railway. ستُعاد تهيئة خدمة البوت تلقائياً.'});
+  const encoded=JSON.stringify(clean);if(encoded.length>30000)throw new Error('إجمالي حجم متغيرات البيئة كبير جداً.');
+  await railway('mutation($input:VariableCollectionUpsertInput!){variableCollectionUpsert(input:$input)}',{input:{projectId,environmentId,serviceId:record.serviceId,variables:{BOT_ENV_JSON:encoded}}});
+  await railway('mutation($serviceId:String!,$environmentId:String!){serviceInstanceDeployV2(serviceId:$serviceId,environmentId:$environmentId)}',{serviceId:record.serviceId,environmentId});
+  res.json({ok:true,message:'تم حفظ ENV. يجري إعادة تشغيل البوتات لتطبيق المتغيرات الجديدة.'});
  }catch(error){res.status(400).json({error:error.message||'تعذر حفظ متغيرات البيئة.'});}
 });
 app.post('/api/bots/stop',async(req,res)=>{
