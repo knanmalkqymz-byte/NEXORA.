@@ -40,6 +40,7 @@ export default function App(){
  const [activeId,setActiveId]=useState(savedWorkspace.activeId ?? (savedWorkspace.files?.[0]?.id || 'welcome-readme'));
  const [newName,setNewName]=useState('');
  const [showNew,setShowNew]=useState(false);
+ const [newFileFolder,setNewFileFolder]=useState('');
  const [showFolderModal,setShowFolderModal]=useState(false);
  const [showQuickOpen,setShowQuickOpen]=useState(false);
  const [quickOpenQuery,setQuickOpenQuery]=useState('');
@@ -359,11 +360,12 @@ async function signOut(){if(supabase)await supabase.auth.signOut();setUser(null)
  }
  function createFile(e){
    e?.preventDefault();
-   const name=newName.trim().replace(/^\/+|\/+$/g,'');
-   if(!name || name.endsWith('/')) return;
-   if(files.some(f=>f.name===name)){notify(t('يوجد ملف بهذا الاسم','A file with this name already exists'));return;}
+   const rawName=newName.trim().replace(/^\/+|\/+$/g,'');
+   if(!rawName || rawName.endsWith('/')) return;
+   const name=[newFileFolder,rawName].filter(Boolean).join('/');
+   if(files.some(f=>f.name===name)||folders.includes(name)){notify(t('يوجد ملف أو مجلد بهذا الاسم','A file or folder with this name already exists'));return;}
    const item={id:Date.now()+Math.random(),name,content:''};
-   setFiles(v=>[...v,item]);setActiveId(item.id);setNewName('');setShowNew(false);setShowFiles(false);
+   setFiles(v=>[...v,item]);setActiveId(item.id);setNewName('');setNewFileFolder('');setShowNew(false);setShowFiles(false);
  }
  async function importFiles(event){
    const picked=Array.from(event.target.files||[]);
@@ -652,7 +654,7 @@ async function signOut(){if(supabase)await supabase.auth.signOut();setUser(null)
    <aside className="files">
     <div className="section">{t('المستكشف','EXPLORER')}<button className="mobile-files-back" onClick={()=>setPage('editor')}><Code2 size={14}/>{t('العودة للمحرر','Back to editor')}</button><div className="explorer-actions"><button className="small" onClick={()=>{setNewName('');setShowNew(true)}} title={t('ملف جديد','New file')}><FilePlus2 size={14}/></button><button className="small" onClick={()=>{setNewName('');setShowFolderModal(true)}} title={t('مجلد جديد','New folder')}><FolderOpen size={14}/></button></div></div>
     <b className="workspace">⌄ {t('مساحة العمل','WORKSPACE')}</b>
-    {folders.map(folder=><div className="file-row" key={'folder-'+folder}><span className="file folder-entry" style={{paddingInlineStart:8+(folder.split('/').length-1)*12}}><Folder size={15}/>{folder}</span><button className="delete-file" title={t('حذف المجلد','Delete folder')} onClick={()=>{setFolders(v=>v.filter(x=>x!==folder&&!x.startsWith(folder+'/')));setFiles(v=>v.filter(x=>!x.name.startsWith(folder+'/')));if(active&&active.name.startsWith(folder+'/'))setActiveId(null)}}><Trash2 size={13}/></button></div>)}
+    {folders.map(folder=><div className="file-row" key={'folder-'+folder}><span className="file folder-entry" style={{paddingInlineStart:8+(folder.split('/').length-1)*12}}><Folder size={15}/>{folder}</span><button className="folder-add" title={t('إنشاء ملف داخل هذا المجلد','Create file in this folder')} onClick={()=>{setNewName('');setNewFileFolder(folder);setShowNew(true)}}><FilePlus2 size={14}/></button><button className="delete-file" title={t('حذف المجلد','Delete folder')} onClick={()=>{setFolders(v=>v.filter(x=>x!==folder&&!x.startsWith(folder+'/')));setFiles(v=>v.filter(x=>!x.name.startsWith(folder+'/')));if(active&&active.name.startsWith(folder+'/'))setActiveId(null)}}><Trash2 size={13}/></button></div>)}
     {files.length===0 && folders.length===0 ? <div className="empty-files">{t('لا توجد ملفات بعد','No files yet')}<button onClick={()=>setShowNew(true)}><Plus size={13}/>{t('إنشاء ملف','Create file')}</button></div> :
       files.map(f=>{const Icon=iconFor(f.name);return <div className="file-row" key={f.id}><button className={'file '+(activeId===f.id?'chosen':'')} style={{paddingInlineStart:8+(f.name.split('/').length-1)*12}} onClick={()=>{setActiveId(f.id);setShowFiles(false);setMobileSelectedFileId(null);setPage("editor")}}><Icon size={15}/>{f.name}</button><button className="delete-file" title={t('حذف','Delete')} onClick={()=>{setFiles(v=>v.filter(x=>x.id!==f.id));if(activeId===f.id)setActiveId(null)}}><Trash2 size={13}/></button></div>})}
     <div className="safe">◇ {t('حفظ تلقائي على هذا الجهاز','Auto-save on this device')}</div>
@@ -676,7 +678,7 @@ async function signOut(){if(supabase)await supabase.auth.signOut();setUser(null)
     </div>
     {showFiles&&<><button type="button" className="mobile-file-backdrop" onClick={()=>setShowFiles(false)} aria-label={t('إغلاق قائمة الملفات','Close file list')}/><div className="mobile-file-list">
       <div className="mobile-file-heading"><b><FolderOpen size={15}/>{t('ملفات المشروع','PROJECT FILES')}</b><button title={t('رفع ملفات','Upload files')} onClick={()=>uploadInputRef.current?.click()}><Upload size={16}/></button><button onClick={()=>{setNewName('');setShowNew(true)}}><FilePlus2 size={16}/></button><button onClick={()=>{setNewName('');setShowFolderModal(true)}}><Folder size={16}/></button><button onClick={()=>setShowFiles(false)}><X size={16}/></button></div>
-      {folders.map(folder=><div className="mobile-file-entry folder-entry" key={'folder-'+folder}><Folder size={15}/><span>{folder}</span></div>)}
+      {folders.map(folder=><div className="mobile-file-entry folder-entry" key={'folder-'+folder}><Folder size={15}/><span>{folder}</span><button className="folder-add" title={t('إنشاء ملف داخل هذا المجلد','Create file in this folder')} onClick={()=>{setNewName('');setNewFileFolder(folder);setShowNew(true)}}><FilePlus2 size={14}/></button></div>)}
       <div className="mobile-file-actions"><button disabled={!mobileClipboard.length} onClick={pasteMobileFiles}><ClipboardPaste size={14}/>{t('لصق','Paste')}</button><button disabled={!selectedFileIds.length} onClick={copySelectedMobileFiles}><FileCode2 size={14}/>{t('نسخ','Copy')}</button><button onClick={()=>selectedFileIds.length===files.length?setSelectedFileIds([]):selectAllMobileFiles()}><Check size={14}/>{t('تحديد الكل','Select all')}</button><button disabled={!selectedFileIds.length} onClick={deleteSelectedMobileFiles}><Trash2 size={14}/>{t('حذف','Delete')}</button></div>
       {files.map(f=>{const Icon=iconFor(f.name);const selected=selectedFileIds.includes(f.id);return <button className={'mobile-file-entry '+(selected?'selected':'')} key={f.id} onClick={()=>toggleMobileFile(f.id)}><span className={'mobile-file-checkbox '+(selected?'checked':'')}>{selected&&<Check size={13}/>}</span><Icon size={15}/><span>{f.name}</span></button>})}
       {!files.length&&!folders.length&&<p className="mobile-empty">{t('لا توجد ملفات بعد','No files yet')}</p>}
@@ -697,7 +699,7 @@ async function signOut(){if(supabase)await supabase.auth.signOut();setUser(null)
    </aside>
   </div>
   <input ref={uploadInputRef} type="file" multiple hidden onChange={importFiles} />
-  {showNew&&<div className="modal-backdrop" onClick={()=>setShowNew(false)}><form className="new-file-modal" onClick={e=>e.stopPropagation()} onSubmit={createFile}><button type="button" className="modal-close" onClick={()=>setShowNew(false)}><X size={17}/></button><h3>{t('إنشاء ملف جديد','Create new file')}</h3><p>{t('اكتب الاسم مع الامتداد، مثل index.js أو config.json','Enter a filename with extension, e.g. index.js or config.json')}</p><input autoFocus value={newName} onChange={e=>setNewName(e.target.value)} placeholder="index.js" /><button className="run" type="submit" disabled={!newName.trim()}><Plus size={15}/>{t('إنشاء الملف','Create file')}</button></form></div>}
+  {showNew&&<div className="modal-backdrop" onClick={()=>setShowNew(false)}><form className="new-file-modal" onClick={e=>e.stopPropagation()} onSubmit={createFile}><button type="button" className="modal-close" onClick={()=>setShowNew(false)}><X size={17}/></button><h3>{t('إنشاء ملف جديد','Create new file')}</h3>{newFileFolder&&<p>{t('داخل المجلد: ','Inside folder: ')}{newFileFolder}</p>}<p>{t('اكتب الاسم مع الامتداد، مثل index.js أو config.json','Enter a filename with extension, e.g. index.js or config.json')}</p><input autoFocus value={newName} onChange={e=>setNewName(e.target.value)} placeholder="index.js" /><button className="run" type="submit" disabled={!newName.trim()}><Plus size={15}/>{t('إنشاء الملف','Create file')}</button></form></div>}
   {showFolderModal&&<div className="modal-backdrop" onClick={()=>setShowFolderModal(false)}><form className="new-file-modal" onClick={e=>e.stopPropagation()} onSubmit={e=>{createFolder(e);setShowFolderModal(false)}}><button type="button" className="modal-close" onClick={()=>setShowFolderModal(false)}><X size={17}/></button><h3>{t('إنشاء مجلد جديد','Create new folder')}</h3><p>{t('اكتب اسم المجلد أو مساره مثل src/components','Enter a folder name or path, e.g. src/components')}</p><input autoFocus value={newName} onChange={e=>setNewName(e.target.value)} placeholder="src/components"/><button className="run" type="submit" disabled={!newName.trim()}><FolderOpen size={15}/>{t('إنشاء المجلد','Create folder')}</button></form></div>}
   {notice&&<div className="toast">{notice}</div>}
 
