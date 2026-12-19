@@ -583,11 +583,12 @@
   display:block!important;position:absolute;inset:0;width:100%;height:100%;
   min-width:0;min-height:0;resize:none;overflow:auto;padding:12px 14px;
   border:0;outline:0;background:#1e1e1e;color:#d4d4d4;
-  font:16px/1.65 'IBM Plex Mono',monospace;direction:ltr;text-align:left;
+  font:16px/1.65 'IBM Plex Mono',monospace;direction:ltr!important;text-align:left!important;unicode-bidi:isolate;writing-mode:horizontal-tb;
   white-space:pre;tab-size:2; -webkit-appearance:none;appearance:none;
   -webkit-user-select:text!important;user-select:text!important;
   -webkit-touch-callout:default!important;touch-action:pan-y;
  }
+ .monaco-editor .view-lines,.monaco-editor .view-line,.monaco-editor textarea.inputarea{direction:ltr!important;text-align:left!important;unicode-bidi:isolate;writing-mode:horizontal-tb;}
 }
 
 .folder-add{display:flex;align-items:center;justify-content:center;flex-shrink:0;border:0;border-radius:5px;background:#211d38;color:#b8aaff;padding:5px;cursor:pointer}.folder-add:hover{background:#39305f;color:#fff}.mobile-file-entry.folder-entry{display:flex;align-items:center;gap:7px}.mobile-file-entry.folder-entry span{flex:1;min-width:0;overflow-wrap:anywhere}.mobile-file-entry.folder-entry .folder-add{margin-inline-start:auto}
