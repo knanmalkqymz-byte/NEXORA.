@@ -591,3 +591,6 @@
 }
 
 .folder-add{display:flex;align-items:center;justify-content:center;flex-shrink:0;border:0;border-radius:5px;background:#211d38;color:#b8aaff;padding:5px;cursor:pointer}.folder-add:hover{background:#39305f;color:#fff}.mobile-file-entry.folder-entry{display:flex;align-items:center;gap:7px}.mobile-file-entry.folder-entry span{flex:1;min-width:0;overflow-wrap:anywhere}.mobile-file-entry.folder-entry .folder-add{margin-inline-start:auto}
+
+/* Nested explorer tree and item menus */
+.tree-row{position:relative;gap:2px;min-height:30px}.tree-row .file{padding:6px 4px;gap:7px}.tree-row .file span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tree-toggle{display:grid;place-items:center;flex:0 0 18px;width:18px;height:24px;padding:0;border:0;background:transparent;color:#8d96ad}.tree-toggle:hover{color:#fff}.tree-spacer{flex:0 0 18px}.tree-menu{position:absolute;z-index:50;inset-inline-end:5px;top:27px;min-width:145px;padding:5px;background:#191d2c;border:1px solid #45415f;border-radius:8px;box-shadow:0 10px 28px #0009;display:grid;gap:3px}.tree-menu button{display:flex;align-items:center;gap:8px;border:0;border-radius:5px;background:transparent;color:#d5d8e5;padding:8px 9px;text-align:start;font-size:11px}.tree-menu button:hover{background:#302a4c}.tree-menu button:last-child{color:#ff9292}
