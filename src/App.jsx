@@ -374,7 +374,7 @@ async function signOut(){if(supabase)await supabase.auth.signOut();setUser(null)
    const name=[newFileFolder,rawName].filter(Boolean).join('/');
    if(files.some(f=>f.name===name)||folders.includes(name)){notify(t('يوجد ملف أو مجلد بهذا الاسم','A file or folder with this name already exists'));return;}
    const item={id:Date.now()+Math.random(),name,content:''};
-   setFiles(v=>[...v,item]);setActiveId(item.id);setNewName('');setNewFileFolder('');setShowNew(false);setShowFiles(false);
+   setFiles(v=>[...v,item]);setActiveId(item.id);setExpandedFolders(v=>[...new Set([...v,...newFileFolder.split('/').slice(0,-1).map((_,i)=>newFileFolder.split('/').slice(0,i+1).join('/'))])]);setNewName('');setNewFileFolder('');setShowNew(false);setShowFiles(false);
  }
  async function importFiles(event){
    const picked=Array.from(event.target.files||[]);
@@ -441,7 +441,7 @@ async function signOut(){if(supabase)await supabase.auth.signOut();setUser(null)
    if(folders.includes(name) || files.some(f=>f.name===name)){notify(t('يوجد مجلد أو ملف بهذا الاسم','A folder or file with this name already exists'));return;}
    const parts=name.split('/');
    const paths=parts.map((_,i)=>parts.slice(0,i+1).join('/'));
-   setFolders(v=>[...new Set([...v,...paths])]);setNewName('');setShowNew(false);setShowFiles(false);
+   setFolders(v=>[...new Set([...v,...paths])]);setExpandedFolders(v=>[...new Set([...v,...paths.slice(0,-1)])]);setNewName('');setShowNew(false);setShowFiles(false);
  }
  function syncRuntimeWorkspace(runtimeFiles,runtimeFolders){
     setFiles(current=>{
