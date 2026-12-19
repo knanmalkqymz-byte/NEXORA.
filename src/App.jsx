@@ -26,6 +26,7 @@ export default function App(){
  const runtimeRef=useRef({});
  const hostedRuntimeRef=useRef(null);
  const editorRef=useRef(null);
+ const mobileEditorRef=useRef(null);
  const cloudSaveQueueRef=useRef(Promise.resolve());
  const saveRevisionRef=useRef(0);
  const workspaceSnapshotRef=useRef(null);
@@ -412,16 +413,36 @@ async function signOut(){if(supabase)await supabase.auth.signOut();setUser(null)
    notify(t('تم نسخ الملفات','Files copied'));
  }
  async function pasteEditorText(){
-   try{const text=await navigator.clipboard.readText();if(!text)return;const editor=editorRef.current,selection=editor?.getSelection();if(editor&&selection)editor.executeEdits('paste',[{range:selection,text,forceMoveMarkers:true}]);setEditorMenu(null);}
-   catch{notify(t('تعذر اللصق. تحقق من صلاحية الحافظة','Paste unavailable. Check clipboard permission'));}
+   try{
+     const text=await navigator.clipboard.readText();if(!text)return;
+     const mobile=window.matchMedia('(max-width:700px)').matches?mobileEditorRef.current:null;
+     if(mobile){
+       const start=mobile.selectionStart??mobile.value.length,end=mobile.selectionEnd??start;
+       const next=mobile.value.slice(0,start)+text+mobile.value.slice(end),cursor=start+text.length;
+       updateCode(next);
+       requestAnimationFrame(()=>{mobile.focus();mobile.setSelectionRange(cursor,cursor);});
+     }else{
+       const editor=editorRef.current,selection=editor?.getSelection();
+       if(editor&&selection)editor.executeEdits('paste',[{range:selection,text,forceMoveMarkers:true}]);
+     }
+     setEditorMenu(null);
+   }catch{notify(t('تعذر اللصق. تحقق من صلاحية الحافظة','Paste unavailable. Check clipboard permission'));}
  }
  async function copyEditorText(){
-   const editor=editorRef.current,selection=editor?.getSelection(),text=selection&&editor.getModel()?.getValueInRange(selection);
+   let text='';
+   const mobile=window.matchMedia('(max-width:700px)').matches?mobileEditorRef.current:null;
+   if(mobile){text=mobile.value.slice(mobile.selectionStart,mobile.selectionEnd);}
+   else{const editor=editorRef.current,selection=editor?.getSelection();text=selection&&editor.getModel()?.getValueInRange(selection);}
    if(!text)return;
    try{await navigator.clipboard.writeText(text);notify(t('تم النسخ','Copied'));}catch{notify(t('تعذر النسخ','Copy unavailable'));}
    setEditorMenu(null);
  }
- function selectAllEditorText(){const editor=editorRef.current,model=editor?.getModel();if(model){const last=model.getLineCount();editor.focus();editor.setSelection({startLineNumber:1,startColumn:1,endLineNumber:last,endColumn:model.getLineMaxColumn(last)});editor.revealLine(1);}}
+ function selectAllEditorText(){
+   const mobile=window.matchMedia('(max-width:700px)').matches?mobileEditorRef.current:null;
+   if(mobile){mobile.focus();mobile.select();return;}
+   const editor=editorRef.current,model=editor?.getModel();
+   if(model){const last=model.getLineCount();editor.focus();editor.setSelection({startLineNumber:1,startColumn:1,endLineNumber:last,endColumn:model.getLineMaxColumn(last)});editor.revealLine(1);}
+ }
  function pasteMobileFiles(){
    if(!mobileClipboard.length)return;
    const existing=new Set(files.map(file=>file.name));
@@ -693,7 +714,7 @@ async function signOut(){if(supabase)await supabase.auth.signOut();setUser(null)
       {!files.length&&!folders.length&&<p className="mobile-empty">{t('لا توجد ملفات بعد','No files yet')}</p>}
     </div></>}
     <div className="crumb">{active ? active.name.split('/').join('　›　') : t('ابدأ بإنشاء ملف جديد','Create a file to get started')}<span>{active?languageFor(active.name):'SHADOW CODE'}</span></div>
-    {active ? <><div className="editor monaco-editor-wrap"><Editor height="100%" language={monacoLanguage(active.name)} theme={theme==='light'?'light':'vs-dark'} value={active.content} onChange={value=>updateCode(value ?? '')} onMount={(editor,monaco)=>{editorRef.current=editor;editor.onDidBlurEditorWidget(()=>saveWorkspaceNow());editor.addCommand(monaco.KeyMod.CtrlCmd|monaco.KeyCode.KeyS,()=>saveWorkspaceNow());}} options={{fontSize, minimap:{enabled:true}, wordWrap:wordWrap?'on':'off', automaticLayout:true, tabSize:2, scrollBeyondLastLine:false, padding:{top:12}, fontFamily:"'IBM Plex Mono', monospace", smoothScrolling:true, cursorBlinking:'smooth', renderLineHighlight:'all', contextmenu:false, selectionClipboard:true, readOnly:false, copyWithSyntaxHighlighting:false}} /><textarea className="mobile-native-editor" value={active.content} onChange={e=>updateCode(e.target.value)} autoCapitalize="off" autoCorrect="off" spellCheck={false} autoComplete="off" aria-label={t('محرر الأكواد','Code editor')} /></div><div className="editor-action-bar"><button onClick={selectAllEditorText}><Check size={15}/>{t('تحديد الكل','Select all')}</button><button onClick={pasteEditorText}><ClipboardPaste size={15}/>{t('لصق','Paste')}</button></div></> :
+    {active ? <><div className="editor monaco-editor-wrap"><Editor height="100%" language={monacoLanguage(active.name)} theme={theme==='light'?'light':'vs-dark'} value={active.content} onChange={value=>updateCode(value ?? '')} onMount={(editor,monaco)=>{editorRef.current=editor;editor.onDidBlurEditorWidget(()=>saveWorkspaceNow());editor.addCommand(monaco.KeyMod.CtrlCmd|monaco.KeyCode.KeyS,()=>saveWorkspaceNow());}} options={{fontSize, minimap:{enabled:true}, wordWrap:wordWrap?'on':'off', automaticLayout:true, tabSize:2, scrollBeyondLastLine:false, padding:{top:12}, fontFamily:"'IBM Plex Mono', monospace", smoothScrolling:true, cursorBlinking:'smooth', renderLineHighlight:'all', contextmenu:false, selectionClipboard:true, readOnly:false, copyWithSyntaxHighlighting:false}} /><textarea ref={mobileEditorRef} className="mobile-native-editor" value={active.content} onChange={e=>updateCode(e.target.value)} autoCapitalize="off" autoCorrect="off" spellCheck={false} autoComplete="off" wrap="off" aria-label={t('محرر الأكواد','Code editor')} /></div><div className="editor-action-bar"><button onClick={selectAllEditorText}><Check size={15}/>{t('تحديد الكل','Select all')}</button><button onClick={pasteEditorText}><ClipboardPaste size={15}/>{t('لصق','Paste')}</button></div></> :
       <div className="blank-state"><div className="blank-icon"><Braces size={30}/></div><h2>{t('مساحة عملك جاهزة','Your workspace is ready')}</h2><p>{t('ابدأ بإنشاء ملف JavaScript أو JSON أو أي ملف تحتاجه.','Create a JavaScript, JSON, or any file you need to begin.')}</p><button className="run" onClick={()=>setShowNew(true)}><Plus size={15}/>{t('إنشاء أول ملف','Create your first file')}</button></div>}
 
     <footer>{active?languageFor(active.name):'SHADOW CODE'}<span>UTF-8</span><span>{saveState==='saved'?t('تم الحفظ','Saved'):saveState==='syncing'?t('جارٍ الحفظ...','Saving...'):t('تعذر الحفظ','Save error')}</span><span> {files.length} {t('ملفات','files')} </span></footer>
