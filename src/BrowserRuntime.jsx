@@ -75,6 +75,20 @@ const BrowserRuntime = forwardRef(function BrowserRuntime({ files = [], folders 
     for (const dir of [...dirs].filter(x => x !== '.').sort((a,b) => a.length-b.length)) {
       try { await container.fs.mkdir(dir, { recursive: true }); } catch {}
     }
+    const expectedFiles = new Set((currentFiles || []).map(file => file.name));
+    const expectedDirs = new Set([...dirs].filter(x => x !== '.'));
+    const ignored = new Set(['node_modules','.git','.npm','.cache']);
+    async function removeStale(directory='.') {
+      const entries = await container.fs.readdir(directory,{withFileTypes:true}).catch(()=>[]);
+      for (const entry of entries) {
+        const name=typeof entry.name==='string'?entry.name:new TextDecoder().decode(entry.name);
+        if(ignored.has(name))continue;
+        const path=directory==='.'?name:directory+'/'+name;
+        if(entry.isDirectory()){if(!expectedDirs.has(path))await container.fs.rm(path,{recursive:true,force:true}).catch(()=>{});else await removeStale(path);}
+        else if(entry.isFile()&&!expectedFiles.has(path))await container.fs.rm(path,{force:true}).catch(()=>{});
+      }
+    }
+    await removeStale();
     for (const file of currentFiles || []) {
       if (!file.name || file.name.split('/').some(part => !part || part === '.' || part === '..')) continue;
       const nextContent = String(file.content ?? '');
