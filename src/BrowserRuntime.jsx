@@ -1,5 +1,5 @@
 import React, { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
-import { Play, Square, Terminal, CornerDownLeft, Trash2 } from 'lucide-react';
+import { Square, Terminal, CornerDownLeft, Trash2 } from 'lucide-react';
 
 let webContainerPromise;
 async function getContainer() {
@@ -397,7 +397,7 @@ const BrowserRuntime = forwardRef(function BrowserRuntime({ files = [], folders 
       <span className={'runtime-state ' + status}>{status === 'running' ? 'متصل' : status === 'starting' ? 'جارٍ البدء' : status === 'error' ? 'خطأ' : 'متوقف'}</span>
     </div>
     <div className="browser-runtime-actions">
-      <button className="run" onClick={run}><Play size={13}/> تشغيل المشروع</button>
+      
       <button className="runtime-stop" onClick={stop} disabled={!shellRef.current} title="إرسال Ctrl+C لإيقاف الأمر الجاري"><Square size={12}/> Ctrl+C</button>
       <button className="runtime-clear" onClick={() => setLogs([])}><Trash2 size={12}/> مسح</button>
     </div>
