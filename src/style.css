@@ -668,3 +668,13 @@
  .layout:has(>main.dashboard-view)>.assistant .browser-runtime-logs{min-height:110px;max-height:30vh}
  .layout:has(>main.dashboard-view)>.assistant .terminal-command-form{min-height:48px}
 }
+
+@media(max-width:700px){
+ .layout:has(>main.files-view)>.files .file-row .file-meta-size,
+ .layout:has(>main.files-view)>.files .file-row .file-meta-date{
+  display:block;flex:0 0 64px;width:64px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  color:#9ba5bd;font-size:11px;text-align:center;font-variant-numeric:tabular-nums;
+ }
+ .layout:has(>main.files-view)>.files .file-row .file-meta-date{flex-basis:78px;width:78px}
+ .layout:has(>main.files-view)>.files .file-row .delete-file{flex-basis:30px;width:30px}
+}
