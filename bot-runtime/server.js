@@ -87,6 +87,7 @@ async function installDependencies() {
 }
 async function ensureDependencies(){if(!depsPromise)depsPromise=installDependencies().catch(error=>{depsPromise=null;throw error;});await depsPromise;}
 
+function readUserEnvironment(){try{const value=JSON.parse(process.env.BOT_ENV_JSON||'{}');return value&&typeof value==='object'&&!Array.isArray(value)?value:{};}catch{return {};}}
 async function startBot(entryFile) {
   if(!safePath(entryFile)||! /\.(?:js|mjs|cjs)$/i.test(entryFile))throw new Error('اختر ملف JavaScript صالحاً.');
   if(running.size>=MAX_BOTS&&!running.has(entryFile))throw new Error('الحد الأقصى 4 بوتات لكل مساحة تشغيل.');
@@ -94,7 +95,7 @@ async function startBot(entryFile) {
   if(running.has(entryFile))await stopBot(entryFile);
   await ensureDependencies();
   const {BOT_CONTROL_SECRET,BOT_OWNER_ID,BOT_ENV_JSON,...botEnvironment}=process.env;
-  let userEnvironment={};try{userEnvironment=JSON.parse(BOT_ENV_JSON||'{}');}catch{}
+  const userEnvironment=readUserEnvironment();
   const child=spawn(process.execPath,[entryFile],{cwd:PROJECT,env:{...botEnvironment,...userEnvironment,NODE_ENV:'production'},stdio:['ignore','pipe','pipe']});
   running.set(entryFile,child);log(entryFile,'بدأ التشغيل في Railway.');
   child.stdout.on('data',d=>log(entryFile,d.toString()));
@@ -117,6 +118,7 @@ async function route(req,res) {
   if(req.url==='/health'&&req.method==='GET')return json(res,200,{online:true,service:'NEXORA BOT RUNTIME',running:running.size});
   if(!SECRET||req.headers.authorization!=='Bearer '+SECRET)return json(res,401,{error:'غير مصرح.'});
   try{
+    if(req.url==='/control/env'&&req.method==='GET')return json(res,200,{variables:readUserEnvironment()});
     if(req.url==='/control/sync'&&req.method==='POST'){
       const body=await readBody(req);await writeProject(body.files);depsPromise=null;return json(res,200,{ok:true,files:body.files.length});
     }
