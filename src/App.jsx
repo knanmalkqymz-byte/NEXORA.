@@ -381,13 +381,20 @@ async function signOut(){if(supabase)await supabase.auth.signOut();setUser(null)
    const picked=Array.from(event.target.files||[]);
    if(!picked.length)return;
    try{
-     const imported=await Promise.all(picked.map(async file=>({id:Date.now()+Math.random(),name:(file.webkitRelativePath||file.name).replace(/^\/+/,''),content:await file.text()})));
+     const imported=await Promise.all(picked.map(async file=>{
+       const bytes=await file.arrayBuffer();
+       if(new Uint8Array(bytes).includes(0))throw new Error('Binary file');
+       let content;
+       try{content=new TextDecoder('utf-8',{fatal:true}).decode(bytes);}
+       catch{content=new TextDecoder('windows-1256').decode(bytes);}
+       return {id:Date.now()+Math.random(),name:(file.webkitRelativePath||file.name).replace(/^\\/+/,''),content};
+     }));
      const existing=new Set(files.map(file=>file.name));
-     const fresh=imported.filter(file=>!existing.has(file.name));
+     const fresh=imported.filter(file=>{if(existing.has(file.name))return false;existing.add(file.name);return true;});
      if(!fresh.length){notify(t('الملفات موجودة مسبقاً','These files already exist'));return;}
      setFiles(v=>[...v,...fresh]);setActiveId(fresh[0].id);setPage('editor');setShowFiles(false);
      notify(t('تم رفع '+fresh.length+' ملف وإضافتها للمشروع','Imported '+fresh.length+' files into project'));
-   }catch(err){notify(t('تعذر قراءة بعض الملفات','Could not read selected files'));}
+   }catch(err){notify(t('تعذر قراءة الملف أو أن ترميزه غير مدعوم','Could not read file or unsupported encoding'));}
    finally{event.target.value='';}
  }
  function toggleMobileFile(id){
@@ -682,7 +689,7 @@ async function signOut(){if(supabase)await supabase.auth.signOut();setUser(null)
   <div className="layout">
    <aside className="rail"><FolderOpen/><Braces/><Code2/></aside>
    <aside className="files">
-    <div className="section">{t('المستكشف','EXPLORER')}<button className="mobile-files-back" onClick={()=>setPage('editor')}><Code2 size={14}/>{t('العودة للمحرر','Back to editor')}</button><div className="explorer-actions"><button className="small" onClick={()=>{setNewName('');setShowNew(true)}} title={t('ملف جديد','New file')}><FilePlus2 size={14}/></button><button className="small" onClick={()=>{setNewName('');setShowFolderModal(true)}} title={t('مجلد جديد','New folder')}><FolderOpen size={14}/></button></div></div>
+    <div className="section">{t('المستكشف','EXPLORER')}<button className="mobile-files-back" onClick={()=>setPage('editor')}><Code2 size={14}/>{t('العودة للمحرر','Back to editor')}</button><div className="explorer-actions"><button className="small" onClick={()=>{setNewName('');setShowNew(true)}} title={t('ملف جديد','New file')}><FilePlus2 size={14}/></button><button className="small" onClick={()=>uploadInputRef.current?.click()} title={t('رفع ملف','Upload file')}><Upload size={14}/></button><button className="small" onClick={()=>{setNewName('');setShowFolderModal(true)}} title={t('مجلد جديد','New folder')}><FolderOpen size={14}/></button></div></div>
     <b className="workspace">⌄ {t('مساحة العمل','WORKSPACE')}</b>
     <div className="file-list-columns"><span>{t("الاسم","Name")}</span><span>{t("الحجم","Size")}</span><span>{t("التعديل","Modified")}</span></div>
     {[...folders].sort((a,b)=>a.split('/').length-b.split('/').length||a.localeCompare(b)).filter(folderVisible).map(folder=>{const opened=expandedFolders.includes(folder);const label=folder.split('/').pop();return <div className="file-row tree-row" key={'folder-'+folder}><button className="tree-toggle" onClick={()=>toggleFolder(folder)}>{opened?<ChevronDown size={14}/>:<ChevronRight size={14}/>}</button><button className="file folder-entry" onClick={()=>toggleFolder(folder)}><Folder size={15}/><span>{label}</span></button><button className="folder-add" onClick={()=>{setNewName('');setNewFileFolder(folder);setShowNew(true)}}><FilePlus2 size={14}/></button><button className="delete-file" onClick={()=>setFileMenu(fileMenu?.path===folder?null:{type:'folder',path:folder})}><MoreVertical size={15}/></button>{fileMenu?.path===folder&&<div className="tree-menu"><button onClick={()=>{setRenameTarget({type:'folder',path:folder});setRenameValue(label);setFileMenu(null)}}><Pencil size={13}/>{t('تعديل الاسم','Rename')}</button><button onClick={()=>deleteTree('folder',folder)}><Trash2 size={13}/>{t('حذف المجلد','Delete folder')}</button></div>}</div>})}
