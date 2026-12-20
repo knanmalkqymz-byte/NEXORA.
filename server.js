@@ -89,6 +89,57 @@ function validateBotFiles(files,entryFile){
  if(!selected)throw new Error('الملف المحدد غير موجود. الملفات البرمجية المتاحة: '+(clean.filter(file=>/\.(?:js|mjs|cjs)$/i.test(file.name)).map(file=>file.name).join('، ')||'لا يوجد'));
  return {files:clean,entryFile:selected.name};
 }
+
+const SHADOW_SERVICE_KEY=process.env.SUPABASE_SERVICE_ROLE_KEY||'';
+const SHADOW_BOT_SECRET=process.env.SHADOW_BOT_API_SECRET||'';
+function verifyShadowBot(req,res){
+ const supplied=req.headers['x-shadow-bot-secret']||'';
+ if(!SHADOW_BOT_SECRET||typeof supplied!=='string'||supplied.length!==SHADOW_BOT_SECRET.length||!crypto.timingSafeEqual(Buffer.from(supplied),Buffer.from(SHADOW_BOT_SECRET))){res.status(401).json({error:'غير مصرح للبوت.'});return false;}
+ if(!SHADOW_SERVICE_KEY){res.status(503).json({error:'إعداد Supabase Service Role Key غير مكتمل.'});return false;}
+ return true;
+}
+async function shadowAdmin(path,options={}){
+ const r=await fetch(SUPABASE_URL+path,{...options,headers:{apikey:SHADOW_SERVICE_KEY,Authorization:'Bearer '+SHADOW_SERVICE_KEY,'Content-Type':'application/json',...(options.headers||{})}});
+ const data=await r.json().catch(()=>({}));
+ if(!r.ok)throw Object.assign(new Error(data.msg||data.message||data.error_description||data.error||'تعذر تنفيذ طلب Supabase.'),{status:r.status,data});
+ return data;
+}
+app.post('/api/shadow/accounts',async(req,res)=>{
+ if(!verifyShadowBot(req,res))return;
+ const {discordId,email,password,discordUsername=''}=req.body||{};
+ const normalizedEmail=String(email||'').trim().toLowerCase();
+ if(!/^\\d{17,20}$/.test(String(discordId||'')))return res.status(400).json({error:'معرف Discord غير صالح.'});
+ if(!/^[a-z0-9._-]{2,40}@shadow\\.com$/.test(normalizedEmail))return res.status(400).json({error:'استخدم بريداً بصيغة name@shadow.com.'});
+ if(typeof password!=='string'||password.length<8||password.length>72)return res.status(400).json({error:'كلمة المرور يجب أن تكون من 8 إلى 72 حرفاً.'});
+ try{
+  const linked=await shadowAdmin('/rest/v1/shadow_discord_accounts?discord_id=eq.'+encodeURIComponent(discordId)+'&select=email,user_id&limit=1');
+  if(linked.length)return res.status(409).json({code:'ACCOUNT_EXISTS',email:linked[0].email});
+  const created=await shadowAdmin('/auth/v1/admin/users',{method:'POST',body:JSON.stringify({email:normalizedEmail,password,email_confirm:true,user_metadata:{discord_id:String(discordId),discord_username:String(discordUsername).slice(0,80),account_source:'shadow_bot'}})});
+  try{
+   await shadowAdmin('/rest/v1/shadow_discord_accounts',{method:'POST',headers:{Prefer:'return=minimal'},body:JSON.stringify({discord_id:String(discordId),user_id:created.id,email:normalizedEmail})});
+  }catch(error){
+   await shadowAdmin('/auth/v1/admin/users/'+created.id,{method:'DELETE'}).catch(()=>{});
+   if(error.status===409)return res.status(409).json({error:'هذا البريد مستخدم بالفعل. اختر بريداً آخر.'});
+   throw error;
+  }
+  return res.status(201).json({ok:true,email:normalizedEmail,userId:created.id});
+ }catch(error){
+  if(error.status===422||error.status===409)return res.status(409).json({error:'البريد مستخدم بالفعل أو بيانات الحساب غير مقبولة. اختر بريداً آخر.'});
+  console.error('Shadow account creation failed:',error.message);
+  return res.status(500).json({error:'تعذر إنشاء الحساب حالياً. حاول لاحقاً.'});
+ }
+});
+app.get('/api/shadow/accounts/:discordId',async(req,res)=>{
+ if(!verifyShadowBot(req,res))return;
+ const discordId=String(req.params.discordId||'');
+ if(!/^\\d{17,20}$/.test(discordId))return res.status(400).json({error:'معرف Discord غير صالح.'});
+ try{
+  const rows=await shadowAdmin('/rest/v1/shadow_discord_accounts?discord_id=eq.'+encodeURIComponent(discordId)+'&select=email&limit=1');
+  if(!rows.length)return res.status(404).json({exists:false});
+  return res.json({exists:true,email:rows[0].email});
+ }catch(error){console.error('Shadow account lookup failed:',error.message);return res.status(500).json({error:'تعذر التحقق من الحساب.'});}
+});
+
 app.get('/api/health',(_req,res)=>res.json({online:true,name:'NEXORA SERVER',service:'NEXORA API',runtime:'node',interfaceReady:interfaceMode!=='not-ready',interfaceMode,executionReady:Boolean(process.env.RAILWAY_API_TOKEN||process.env.RAILWAY_TOKEN)}));
 
 app.post('/api/bots/start',async(req,res)=>{
