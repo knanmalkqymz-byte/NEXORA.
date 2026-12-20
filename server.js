@@ -140,6 +140,32 @@ app.get('/api/shadow/accounts/:discordId',async(req,res)=>{
  }catch(error){console.error('Shadow account lookup failed:',error.message);return res.status(500).json({error:'تعذر التحقق من الحساب.'});}
 });
 
+
+const RESET_QUEUE_FILE=path.join(dataDir,'shadow-password-reset-queue.json');
+const resetRequests=new Map();
+function readResetQueue(){try{return JSON.parse(fs.readFileSync(RESET_QUEUE_FILE,'utf8'));}catch{return [];}}
+function writeResetQueue(queue){fs.mkdirSync(dataDir,{recursive:true});const temp=RESET_QUEUE_FILE+'.tmp';fs.writeFileSync(temp,JSON.stringify(queue));fs.renameSync(temp,RESET_QUEUE_FILE);}
+app.post('/api/shadow/password-reset',async(req,res)=>{
+ const email=String(req.body?.email||'').trim().toLowerCase();
+ if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return res.status(400).json({error:'أدخل بريداً إلكترونياً صحيحاً.'});
+ const now=Date.now(),ip=String(req.headers['x-forwarded-for']||req.socket.remoteAddress||'').split(',')[0].trim(),fingerprint=crypto.createHash('sha256').update(ip+'|'+email).digest('hex');
+ if((resetRequests.get(fingerprint)||0)>now)return res.json({ok:true,message:'إذا كان البريد مسجلاً، ستصلك رسالة خاصة على Discord تحتوي على زر إعادة التعيين.'});
+ resetRequests.set(fingerprint,now+60000);
+ try{
+  const rows=await shadowAdmin('/rest/v1/shadow_discord_accounts?email=eq.'+encodeURIComponent(email)+'&select=discord_id&limit=1');
+  if(rows.length&&/^\d{17,20}$/.test(String(rows[0].discord_id||''))){
+   const generated=await shadowAdmin('/auth/v1/admin/generate_link',{method:'POST',body:JSON.stringify({type:'recovery',email,options:{redirectTo:'https://nexora-102.pages.dev/'}})});
+   const actionLink=generated.action_link||generated.properties?.action_link;
+   if(actionLink&&/^https:\/\//i.test(actionLink)){const queue=readResetQueue();queue.push({discordId:String(rows[0].discord_id),actionLink,createdAt:now});writeResetQueue(queue);}
+  }
+  return res.json({ok:true,message:'إذا كان البريد مسجلاً، ستصلك رسالة خاصة على Discord تحتوي على زر إعادة التعيين.'});
+ }catch(error){console.error('Shadow password reset request failed:',error.message);return res.status(503).json({error:'تعذر بدء استعادة كلمة المرور حالياً. حاول لاحقاً.'});}
+});
+app.get('/api/shadow/password-reset/next',(req,res)=>{
+ if(!verifyShadowBot(req,res))return;
+ const queue=readResetQueue(),item=queue.shift()||null;writeResetQueue(queue);res.json({item});
+});
+
 app.get('/api/health',(_req,res)=>res.json({online:true,name:'NEXORA SERVER',service:'NEXORA API',runtime:'node',interfaceReady:interfaceMode!=='not-ready',interfaceMode,executionReady:Boolean(process.env.RAILWAY_API_TOKEN||process.env.RAILWAY_TOKEN)}));
 
 app.post('/api/bots/start',async(req,res)=>{
