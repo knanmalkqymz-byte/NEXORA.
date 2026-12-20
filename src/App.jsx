@@ -392,7 +392,7 @@ async function signOut(){if(supabase)await supabase.auth.signOut();setUser(null)
        try{content=new TextDecoder('utf-8',{fatal:true}).decode(buffer);if(bytes.includes(0))isBinary=true;}
        catch{isBinary=true;}
        if(file.type.startsWith('image/')||file.type.startsWith('audio/')||file.type.startsWith('video/')||file.type==='application/pdf'||file.type.includes('zip')||file.type.includes('font'))isBinary=true;
-       const name=(file.webkitRelativePath||file.name).replace(/^\\/+/, '');
+       const name=(file.webkitRelativePath||file.name).split('/').filter(Boolean).join('/');
        return {id:Date.now()+Math.random(),name,content:isBinary?'':content,isBinary,binaryBase64:isBinary?bytesToBase64(buffer):undefined,mimeType:file.type||'application/octet-stream',sizeBytes:file.size};
      }));
      const existing=new Set(files.map(file=>file.name));
