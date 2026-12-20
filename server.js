@@ -108,8 +108,8 @@ app.post('/api/shadow/accounts',async(req,res)=>{
  if(!verifyShadowBot(req,res))return;
  const {discordId,email,password,discordUsername=''}=req.body||{};
  const normalizedEmail=String(email||'').trim().toLowerCase();
- if(!/^\\d{17,20}$/.test(String(discordId||'')))return res.status(400).json({error:'معرف Discord غير صالح.'});
- if(!/^[a-z0-9._-]{2,40}@shadow\\.com$/.test(normalizedEmail))return res.status(400).json({error:'استخدم بريداً بصيغة name@shadow.com.'});
+ if(!/^\d{17,20}$/.test(String(discordId||'')))return res.status(400).json({error:'معرف Discord غير صالح.'});
+ if(!/^[a-z0-9._-]{2,40}@shadow\.com$/.test(normalizedEmail))return res.status(400).json({error:'استخدم بريداً بصيغة name@shadow.com.'});
  if(typeof password!=='string'||password.length<8||password.length>72)return res.status(400).json({error:'كلمة المرور يجب أن تكون من 8 إلى 72 حرفاً.'});
  try{
   const linked=await shadowAdmin('/rest/v1/shadow_discord_accounts?discord_id=eq.'+encodeURIComponent(discordId)+'&select=email,user_id&limit=1');
@@ -132,7 +132,7 @@ app.post('/api/shadow/accounts',async(req,res)=>{
 app.get('/api/shadow/accounts/:discordId',async(req,res)=>{
  if(!verifyShadowBot(req,res))return;
  const discordId=String(req.params.discordId||'');
- if(!/^\\d{17,20}$/.test(discordId))return res.status(400).json({error:'معرف Discord غير صالح.'});
+ if(!/^\d{17,20}$/.test(discordId))return res.status(400).json({error:'معرف Discord غير صالح.'});
  try{
   const rows=await shadowAdmin('/rest/v1/shadow_discord_accounts?discord_id=eq.'+encodeURIComponent(discordId)+'&select=email&limit=1');
   if(!rows.length)return res.status(404).json({exists:false});
