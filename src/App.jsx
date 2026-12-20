@@ -387,7 +387,7 @@ async function signOut(){if(supabase)await supabase.auth.signOut();setUser(null)
        let content;
        try{content=new TextDecoder('utf-8',{fatal:true}).decode(bytes);}
        catch{content=new TextDecoder('windows-1256').decode(bytes);}
-       return {id:Date.now()+Math.random(),name:(file.webkitRelativePath||file.name).replace(/^\\/+/,''),content};
+       return {id:Date.now()+Math.random(),name:(file.webkitRelativePath||file.name).replace(/^\/+/,''),content};
      }));
      const existing=new Set(files.map(file=>file.name));
      const fresh=imported.filter(file=>{if(existing.has(file.name))return false;existing.add(file.name);return true;});
