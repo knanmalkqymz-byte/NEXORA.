@@ -308,16 +308,18 @@ export default function App(){
   finally{setAuthBusy(false);}
  }
  async function requestPasswordReset(){
- if(!supabase){setAuthError('إعدادات Supabase غير مكتملة.');return;}
  const email=authEmail.trim().toLowerCase();
  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){setAuthError('أدخل بريدك الإلكتروني أولاً.');return;}
+ const base=serverUrl.trim().replace(/\/$/,'');
+ if(!/^https?:\/\//i.test(base)){setAuthError('رابط خادم Shadow Code غير مضبوط.');return;}
  setResetBusy(true);setAuthError('');setResetEmailSent(false);
  try{
-  const {error}=await supabase.auth.resetPasswordForEmail(email,{redirectTo:'https://nexora-102.pages.dev/'});
-  if(error)throw error;
+  const response=await fetch(base+'/api/shadow/password-reset',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email})});
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok)throw new Error(data.error||'تعذر إرسال طلب الاستعادة.');
   setResetEmailSent(true);
-  setAuthError('إذا كان هذا البريد مسجلاً، فستصلك رسالة لإعادة تعيين كلمة المرور. افحص الوارد والرسائل غير المرغوب فيها.');
- }catch(err){setAuthError(/rate limit/i.test(err?.message||'')?'طلبات كثيرة. انتظر قليلاً ثم حاول مرة أخرى.':err?.message||'تعذر إرسال رسالة إعادة كلمة المرور.');}
+  setAuthError(data.message||'إذا كان البريد مسجلاً، سيرسل لك بوت Shadow Code رسالة خاصة على Discord فيها زر إعادة تعيين كلمة المرور.');
+ }catch(err){setAuthError(err.message==='Failed to fetch'?'تعذر الاتصال بخادم Shadow Code. تحقق من رابط الخادم.':err?.message||'تعذر إرسال طلب الاستعادة.');}
  finally{setResetBusy(false);}
 }
 async function completePasswordReset(e){
@@ -762,7 +764,7 @@ async function signOut(){if(supabase)await supabase.auth.signOut();setUser(null)
     {!authReady?<p>جارٍ التحقق...</p>:<>
      {resetMode ? <>
       <input type="email" required value={authEmail} onChange={e=>{setAuthEmail(e.target.value);setResetEmailSent(false);}} placeholder="البريد الإلكتروني" autoComplete="email"/>
-      <button className="run" disabled={resetBusy} type="submit">{resetBusy?'جارٍ الإرسال...':'إرسال رابط إعادة كلمة المرور'}</button>
+      <button className="run" disabled={resetBusy} type="submit">{resetBusy?'جارٍ الإرسال...':'إرسال طلب إعادة التعيين'}</button>
       {resetEmailSent&&<p className="nexora-auth-success">{authError}</p>}
       {resetEmailSent&&<p className="nexora-auth-note">افتح الرابط من نفس المتصفح الذي تريد تعيين كلمة المرور فيه.</p>}
       <button type="button" className="nexora-auth-switch" onClick={()=>{setResetMode(false);setResetEmailSent(false);setAuthError('')}}>رجوع لتسجيل الدخول</button>
