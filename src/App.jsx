@@ -377,27 +377,37 @@ async function signOut(){if(supabase)await supabase.auth.signOut();setUser(null)
    const item={id:Date.now()+Math.random(),name,content:''};
    setFiles(v=>[...v,item]);setActiveId(item.id);setExpandedFolders(v=>[...new Set([...v,...newFileFolder.split('/').slice(0,-1).map((_,i)=>newFileFolder.split('/').slice(0,i+1).join('/'))])]);setNewName('');setNewFileFolder('');setShowNew(false);setShowFiles(false);
  }
+ function bytesToBase64(buffer){
+   const bytes=new Uint8Array(buffer);let binary='';
+   for(let i=0;i<bytes.length;i+=0x8000)binary+=String.fromCharCode(...bytes.subarray(i,i+0x8000));
+   return btoa(binary);
+ }
  async function importFiles(event){
    const picked=Array.from(event.target.files||[]);
    if(!picked.length)return;
    try{
      const imported=await Promise.all(picked.map(async file=>{
-       const bytes=await file.arrayBuffer();
-       if(new Uint8Array(bytes).includes(0))throw new Error('Binary file');
-       let content;
-       try{content=new TextDecoder('utf-8',{fatal:true}).decode(bytes);}
-       catch{content=new TextDecoder('windows-1256').decode(bytes);}
-       return {id:Date.now()+Math.random(),name:(file.webkitRelativePath||file.name).replace(/^\/+/,''),content};
+       const buffer=await file.arrayBuffer(),bytes=new Uint8Array(buffer);
+       let content='',isBinary=false;
+       try{content=new TextDecoder('utf-8',{fatal:true}).decode(buffer);if(bytes.includes(0))isBinary=true;}
+       catch{isBinary=true;}
+       if(file.type.startsWith('image/')||file.type.startsWith('audio/')||file.type.startsWith('video/')||file.type==='application/pdf'||file.type.includes('zip')||file.type.includes('font'))isBinary=true;
+       const name=(file.webkitRelativePath||file.name).replace(/^\\/+/, '');
+       return {id:Date.now()+Math.random(),name,content:isBinary?'':content,isBinary,binaryBase64:isBinary?bytesToBase64(buffer):undefined,mimeType:file.type||'application/octet-stream',sizeBytes:file.size};
      }));
      const existing=new Set(files.map(file=>file.name));
-     const fresh=imported.filter(file=>{if(existing.has(file.name))return false;existing.add(file.name);return true;});
-     if(!fresh.length){notify(t('الملفات موجودة مسبقاً','These files already exist'));return;}
+     const fresh=imported.map(file=>{
+       if(!existing.has(file.name)){existing.add(file.name);return file;}
+       const slash=file.name.lastIndexOf('/'),dir=file.name.slice(0,slash+1),base=file.name.slice(slash+1),dot=base.lastIndexOf('.'),stem=dot>0?base.slice(0,dot):base,ext=dot>0?base.slice(dot):'';
+       let n=1,name;do{name=dir+stem+' - نسخة'+(n>1?' '+n:'')+ext;n++;}while(existing.has(name));
+       existing.add(name);return {...file,name};
+     });
      setFiles(v=>[...v,...fresh]);setActiveId(fresh[0].id);setPage('editor');setShowFiles(false);
-     notify(t('تم رفع '+fresh.length+' ملف وإضافتها للمشروع','Imported '+fresh.length+' files into project'));
-   }catch(err){notify(t('تعذر قراءة الملف أو أن ترميزه غير مدعوم','Could not read file or unsupported encoding'));}
+     notify(t('تم رفع '+fresh.length+' ملف بكامل محتواه إلى المشروع','Imported '+fresh.length+' complete files into project'));
+   }catch(err){console.error('File import failed:',err);notify(t('تعذر رفع أحد الملفات','Could not import one of the files'));}
    finally{event.target.value='';}
  }
- function toggleMobileFile(id){
+  function toggleMobileFile(id){
    if(selectedFileIds.includes(id)){
      setActiveId(id);setPage('editor');setMobileSelectedFileId(null);setSelectedFileIds([]);
    }else{
@@ -511,9 +521,10 @@ async function signOut(){if(supabase)await supabase.auth.signOut();setUser(null)
   }
  function download(){
    if(!active)return;
-   const blob=new Blob([active.content],{type:'text/plain;charset=utf-8'});
+   const bytes=active.isBinary?Uint8Array.from(atob(active.binaryBase64||''),char=>char.charCodeAt(0)):null;
+   const blob=active.isBinary?new Blob([bytes],{type:active.mimeType||'application/octet-stream'}):new Blob([active.content||''],{type:active.mimeType||'text/plain;charset=utf-8'});
    const url=URL.createObjectURL(blob),a=document.createElement('a');
-   a.href=url;a.download=active.name.split('/').pop();a.click();URL.revokeObjectURL(url);
+   a.href=url;a.download=active.name.split('/').pop();a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
    notify(t('تم تنزيل '+active.name,'Downloaded '+active.name));
  }
  async function saveWorkspaceNow(){
@@ -694,7 +705,7 @@ async function signOut(){if(supabase)await supabase.auth.signOut();setUser(null)
     <div className="file-list-columns"><span>{t("الاسم","Name")}</span><span>{t("الحجم","Size")}</span><span>{t("التعديل","Modified")}</span></div>
     {[...folders].sort((a,b)=>a.split('/').length-b.split('/').length||a.localeCompare(b)).filter(folderVisible).map(folder=>{const opened=expandedFolders.includes(folder);const label=folder.split('/').pop();return <div className="file-row tree-row" key={'folder-'+folder}><button className="tree-toggle" onClick={()=>toggleFolder(folder)}>{opened?<ChevronDown size={14}/>:<ChevronRight size={14}/>}</button><button className="file folder-entry" onClick={()=>toggleFolder(folder)}><Folder size={15}/><span>{label}</span></button><button className="folder-add" onClick={()=>{setNewName('');setNewFileFolder(folder);setShowNew(true)}}><FilePlus2 size={14}/></button><button className="delete-file" onClick={()=>setFileMenu(fileMenu?.path===folder?null:{type:'folder',path:folder})}><MoreVertical size={15}/></button>{fileMenu?.path===folder&&<div className="tree-menu"><button onClick={()=>{setRenameTarget({type:'folder',path:folder});setRenameValue(label);setFileMenu(null)}}><Pencil size={13}/>{t('تعديل الاسم','Rename')}</button><button onClick={()=>deleteTree('folder',folder)}><Trash2 size={13}/>{t('حذف المجلد','Delete folder')}</button></div>}</div>})}
      {files.length===0 && folders.length===0 ? <div className="empty-files">{t('لا توجد ملفات بعد','No files yet')}<button onClick={()=>setShowNew(true)}><Plus size={13}/>{t('إنشاء ملف','Create file')}</button></div> :
-       [...files].sort((a,b)=>a.name.localeCompare(b.name)).filter(fileVisible).map(f=>{const Icon=iconFor(f.name);return <div className="file-row tree-row" key={f.id}><span className="tree-spacer"/><button className={'file '+(activeId===f.id?'chosen':'')} onClick={()=>{setActiveId(f.id);setShowFiles(false);setMobileSelectedFileId(null);setPage("editor")}}><Icon size={15}/><span>{f.name.split('/').pop()}</span></button><span className="file-meta-size">{(new Blob([f.content||'']).size/1024).toFixed(1)} KB</span><span className="file-meta-date">{f.updatedAt?new Date(f.updatedAt).toLocaleDateString(ar?'ar-SA':'en-US'):'—'}</span><button className="delete-file" onClick={()=>setFileMenu(fileMenu?.id===f.id?null:{type:'file',id:f.id,path:f.name})}><MoreVertical size={15}/></button>{fileMenu?.id===f.id&&<div className="tree-menu"><button onClick={()=>{setRenameTarget({type:'file',id:f.id,path:f.name});setRenameValue(f.name.split('/').pop());setFileMenu(null)}}><Pencil size={13}/>{t('تعديل الاسم','Rename')}</button><button onClick={()=>deleteTree('file',f.name,f.id)}><Trash2 size={13}/>{t('حذف الملف','Delete file')}</button></div>}</div>})}
+       [...files].sort((a,b)=>a.name.localeCompare(b.name)).filter(fileVisible).map(f=>{const Icon=iconFor(f.name);return <div className="file-row tree-row" key={f.id}><span className="tree-spacer"/><button className={'file '+(activeId===f.id?'chosen':'')} onClick={()=>{setActiveId(f.id);setShowFiles(false);setMobileSelectedFileId(null);setPage("editor")}}><Icon size={15}/><span>{f.name.split('/').pop()}</span></button><span className="file-meta-size">{((f.sizeBytes??new Blob([f.content||'']).size)/1024).toFixed(1)} KB</span><span className="file-meta-date">{f.updatedAt?new Date(f.updatedAt).toLocaleDateString(ar?'ar-SA':'en-US'):'—'}</span><button className="delete-file" onClick={()=>setFileMenu(fileMenu?.id===f.id?null:{type:'file',id:f.id,path:f.name})}><MoreVertical size={15}/></button>{fileMenu?.id===f.id&&<div className="tree-menu"><button onClick={()=>{setRenameTarget({type:'file',id:f.id,path:f.name});setRenameValue(f.name.split('/').pop());setFileMenu(null)}}><Pencil size={13}/>{t('تعديل الاسم','Rename')}</button><button onClick={()=>deleteTree('file',f.name,f.id)}><Trash2 size={13}/>{t('حذف الملف','Delete file')}</button></div>}</div>})}
      <div className="safe">◇ {t('حفظ تلقائي على هذا الجهاز','Auto-save on this device')}</div>
    </aside>
    <main className={page==='settings'?'settings-view':page==='dashboard'?'dashboard-view':page==='files'?'files-view':'editor-view'}>
@@ -722,17 +733,17 @@ async function signOut(){if(supabase)await supabase.auth.signOut();setUser(null)
       {!files.length&&!folders.length&&<p className="mobile-empty">{t('لا توجد ملفات بعد','No files yet')}</p>}
     </div></>}
     <div className="crumb">{active ? active.name.split('/').join('　›　') : t('ابدأ بإنشاء ملف جديد','Create a file to get started')}<span>{active?languageFor(active.name):'SHADOW CODE'}</span></div>
-    {active ? <><div className="editor monaco-editor-wrap"><Editor height="100%" language={monacoLanguage(active.name)} theme={theme==='light'?'light':'vs-dark'} value={active.content} onChange={value=>updateCode(value ?? '')} onMount={(editor,monaco)=>{editorRef.current=editor;editor.onDidBlurEditorWidget(()=>saveWorkspaceNow());editor.addCommand(monaco.KeyMod.CtrlCmd|monaco.KeyCode.KeyS,()=>saveWorkspaceNow());}} options={{fontSize, minimap:{enabled:true}, wordWrap:wordWrap?'on':'off', automaticLayout:true, tabSize:2, scrollBeyondLastLine:false, padding:{top:12}, fontFamily:"'IBM Plex Mono', monospace", smoothScrolling:true, cursorBlinking:'smooth', renderLineHighlight:'all', contextmenu:false, selectionClipboard:true, readOnly:false, copyWithSyntaxHighlighting:false}} /><textarea ref={mobileEditorRef} className="mobile-native-editor" dir="ltr" value={active.content} onChange={e=>updateCode(e.target.value)} autoCapitalize="off" autoCorrect="off" spellCheck={false} autoComplete="off" wrap="off" aria-label={t('محرر الأكواد','Code editor')} /></div><div className="editor-action-bar"><button onClick={selectAllEditorText}><Check size={15}/>{t('تحديد الكل','Select all')}</button><button onClick={pasteEditorText}><ClipboardPaste size={15}/>{t('لصق','Paste')}</button></div></> :
+    {active ? active.isBinary ? <div className="blank-state"><div className="blank-icon"><FileText size={30}/></div><h2>{active.name.split('/').pop()}</h2><p>{t('تم حفظ الملف الأصلي بكامل بياناته. هذا النوع لا يُعرض كنص داخل المحرر.','The original file is stored with all its data. This file type cannot be displayed as text.')}</p><p>{((active.sizeBytes||0)/1024).toFixed(1)} KB · {active.mimeType||'application/octet-stream'}</p><button className="run" onClick={download}><Save size={15}/>{t('تنزيل الملف الأصلي','Download original file')}</button></div> : <><div className="editor monaco-editor-wrap"><Editor height="100%" language={monacoLanguage(active.name)} theme={theme==='light'?'light':'vs-dark'} value={active.content} onChange={value=>updateCode(value ?? '')} onMount={(editor,monaco)=>{editorRef.current=editor;editor.onDidBlurEditorWidget(()=>saveWorkspaceNow());editor.addCommand(monaco.KeyMod.CtrlCmd|monaco.KeyCode.KeyS,()=>saveWorkspaceNow());}} options={{fontSize, minimap:{enabled:true}, wordWrap:wordWrap?'on':'off', automaticLayout:true, tabSize:2, scrollBeyondLastLine:false, padding:{top:12}, fontFamily:"'IBM Plex Mono', monospace", smoothScrolling:true, cursorBlinking:'smooth', renderLineHighlight:'all', contextmenu:false, selectionClipboard:true, readOnly:false, copyWithSyntaxHighlighting:false}} /><textarea ref={mobileEditorRef} className="mobile-native-editor" dir="ltr" value={active.content} onChange={e=>updateCode(e.target.value)} autoCapitalize="off" autoCorrect="off" spellCheck={false} autoComplete="off" wrap="off" aria-label={t('محرر الأكواد','Code editor')} /></div><div className="editor-action-bar"><button onClick={selectAllEditorText}><Check size={15}/>{t('تحديد الكل','Select all')}</button><button onClick={pasteEditorText}><ClipboardPaste size={15}/>{t('لصق','Paste')}</button></div></> :
       <div className="blank-state"><div className="blank-icon"><Braces size={30}/></div><h2>{t('مساحة عملك جاهزة','Your workspace is ready')}</h2><p>{t('ابدأ بإنشاء ملف JavaScript أو JSON أو أي ملف تحتاجه.','Create a JavaScript, JSON, or any file you need to begin.')}</p><button className="run" onClick={()=>setShowNew(true)}><Plus size={15}/>{t('إنشاء أول ملف','Create your first file')}</button></div>}
 
     <footer>{active?languageFor(active.name):'SHADOW CODE'}<span>UTF-8</span><span>{saveState==='saved'?t('تم الحفظ','Saved'):saveState==='syncing'?t('جارٍ الحفظ...','Saving...'):t('تعذر الحفظ','Save error')}</span><span> {files.length} {t('ملفات','files')} </span></footer>
    </main>
    <aside className="assistant">
     <div className="aihead"><span className="ai-logo"><Terminal size={17}/></span><div><b>SHADOW CODE RUNTIME</b><small>{t('إدارة تشغيل المشاريع','Project runtime')}</small></div><label>NODE.JS</label></div>
-    <HostedRuntime ref={hostedRuntimeRef} files={files} activeFileName={active?.name||''}/>
+    <HostedRuntime ref={hostedRuntimeRef} files={files.filter(file=>!file.isBinary)} activeFileName={active?.name||''}/>
     <section className="terminal-dock dashboard-terminal">
       <div className="terminal-tabs"><b><Terminal size={14}/> TERMINAL</b>{terminals.map(item=><button key={item.id} className={'terminal-tab '+(activeTerminal===item.id?'active':'')} onClick={()=>setActiveTerminal(item.id)}>{item.name}<span onClick={e=>{e.stopPropagation();removeTerminal(item.id)}}>×</span></button>)}<button className="terminal-add" onClick={addTerminal}><Plus size={14}/></button></div>
-      {terminals.map(item=><div key={item.id} className="terminal-session" style={{display:activeTerminal===item.id?'block':'none'}}><BrowserRuntime ref={node=>{if(node)runtimeRef.current[item.id]=node;else delete runtimeRef.current[item.id];}} files={files} folders={folders} activeFileName={active?.name||""} onWorkspaceChange={syncRuntimeWorkspace}/></div>)}
+      {terminals.map(item=><div key={item.id} className="terminal-session" style={{display:activeTerminal===item.id?'block':'none'}}><BrowserRuntime ref={node=>{if(node)runtimeRef.current[item.id]=node;else delete runtimeRef.current[item.id];}} files={files.filter(file=>!file.isBinary)} folders={folders} activeFileName={active?.name||""} onWorkspaceChange={syncRuntimeWorkspace}/></div>)}
     </section>
    </aside>
   </div>
