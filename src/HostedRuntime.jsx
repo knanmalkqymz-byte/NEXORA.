@@ -43,7 +43,7 @@ const HostedRuntime=forwardRef(function HostedRuntime({files=[],activeFileName='
   </div>
   {error&&<p className="hosted-runtime-error">{error}</p>}
   <pre className="hosted-runtime-logs">{logs.length?logs.join(''):'سجلات التشغيل ستظهر هنا.'}</pre>
-  <small>ملفاتك، بما فيها كود البوت، تُحفظ تلقائياً في مساحة عمل حسابك. اختر ملفاً بامتداد .js أو .mjs أو .cjs لتشغيله. يستمر التشغيل بعد إغلاق الموقع، والحد الحالي 4 ملفات لكل حساب.</small>
+  <small>ملفاتك، بما فيها كود البوت، تُحفظ تلقائياً في مساحة عمل حسابك. اختر ملفاً بامتداد .js أو .mjs أو .cjs لتشغيله. يستمر التشغيل بعد إغلاق الموقع، يمكنك تشغيل عدة بوتات ضمن موارد الاستضافة المتاحة.</small>
  </section>;
 });
 export default HostedRuntime;
