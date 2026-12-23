@@ -10,7 +10,7 @@ const DATA = process.env.DATA_DIR || '/data';
 const PROJECT = path.join(DATA, 'project');
 const STATE = path.join(DATA, 'state.json');
 const SECRET = process.env.BOT_CONTROL_SECRET || '';
-const MAX_BOTS = 4;
+const MAX_BOTS = Infinity;
 const running = new Map();
 const output = new Map();
 let depsPromise = null;
@@ -129,7 +129,7 @@ async function route(req,res) {
       const body=await readBody(req);return json(res,200,await stopBot(body.entryFile));
     }
     if(req.url==='/control/status'&&req.method==='GET'){
-      return json(res,200,{bots:[...running.keys()].map(entryFile=>({entryFile,status:'running',pid:running.get(entryFile)?.pid??null})),maxBots:MAX_BOTS});
+      return json(res,200,{bots:[...running.keys()].map(entryFile=>({entryFile,status:'running',pid:running.get(entryFile)?.pid??null})),unlimited:true});
     }
     if(req.url.startsWith('/control/logs')&&req.method==='GET'){
       const name=new URL(req.url,'http://localhost').searchParams.get('file')||'';
