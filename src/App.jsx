@@ -59,6 +59,11 @@ export default function App(){
  const [messages,setMessages]=useState(Array.isArray(savedWorkspace.messages) ? savedWorkspace.messages : []);
  const [aiLoading,setAiLoading]=useState(false);
  const [notice,setNotice]=useState('');
+ const [turnstileVerified,setTurnstileVerified]=useState(()=>{
+  try{return Number(sessionStorage.getItem('shadow.turnstile.until')||0)>Date.now();}catch{return false;}
+ });
+ const [turnstileError,setTurnstileError]=useState('');
+ const turnstileSiteKey=(import.meta.env.VITE_TURNSTILE_SITE_KEY||'').trim();
  const [saveState,setSaveState]=useState('saved');
  const [user,setUser]=useState(null);
  const [authReady,setAuthReady]=useState(false);
@@ -621,7 +626,60 @@ async function signOut(){if(supabase)await supabase.auth.signOut();setUser(null)
      setMessages(v=>v.map(m=>m.id===id?{...m,a:t('تعذر الحصول على رد: ','Could not get a reply: ')+(err.message||'Network error')}:m));
    }finally{setAiLoading(false)}
  }
+
+ useEffect(()=>{
+  if(turnstileVerified)return;
+  if(!turnstileSiteKey){setTurnstileError('مفتاح التحقق غير موجود. أضف VITE_TURNSTILE_SITE_KEY في Cloudflare Pages ثم أعد النشر.');return;}
+  let cancelled=false,widgetId=null;
+  const renderWidget=()=>{
+   if(cancelled||!window.turnstile||!document.getElementById('shadow-turnstile-widget'))return;
+   try{
+    widgetId=window.turnstile.render('#shadow-turnstile-widget',{
+     sitekey:turnstileSiteKey,
+     theme:'dark',
+     callback:async(token)=>{
+      try{
+       const configuredBase=(import.meta.env.VITE_API_URL||'').trim().replace(/\\/$/,'');
+       const apiBase=configuredBase.endsWith('/api')?configuredBase:configuredBase?configuredBase+'/api':'/api';
+       const response=await fetch(apiBase+'/turnstile/verify',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token})});
+       const data=await response.json().catch(()=>({}));
+       if(!response.ok||!data.ok)throw new Error(data.error||'تعذر تأكيد التحقق.');
+       sessionStorage.setItem('shadow.turnstile.until',String(Date.now()+60*60*1000));
+       setTurnstileError('');
+       setTurnstileVerified(true);
+      }catch(error){setTurnstileError(error.message||'تعذر تأكيد التحقق. أعد المحاولة.');try{window.turnstile.reset(widgetId);}catch{}}
+     },
+     'expired-callback':()=>setTurnstileError('انتهت صلاحية التحقق. أكمل التحقق مرة أخرى.'),
+     'error-callback':()=>setTurnstileError('حدث خطأ في التحقق. أعد تحميل الصفحة وحاول مرة أخرى.')
+    });
+   }catch(error){setTurnstileError('تعذر تحميل مربع التحقق. أعد تحميل الصفحة.');}
+  };
+  if(window.turnstile){renderWidget();}
+  else{
+   let script=document.querySelector('script[data-shadow-turnstile]');
+   if(!script){
+    script=document.createElement('script');
+    script.src='https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+    script.async=true;script.defer=true;script.dataset.shadowTurnstile='true';
+    document.head.appendChild(script);
+   }
+   script.addEventListener('load',renderWidget);
+   script.addEventListener('error',()=>setTurnstileError('تعذر تحميل خدمة التحقق. تحقق من اتصال الإنترنت.'));
+  }
+  return ()=>{cancelled=true;if(widgetId!==null&&window.turnstile){try{window.turnstile.remove(widgetId);}catch{}}};
+ },[turnstileVerified,turnstileSiteKey]);
  return <div className={'app '+(theme==='light'?'light-theme':'')} dir={ar?'rtl':'ltr'}>
+
+  {!turnstileVerified&&<div style={{position:'fixed',inset:0,zIndex:99999,display:'grid',placeItems:'center',padding:20,background:'#080b12',color:'#fff',fontFamily:'inherit'}}>
+   <div style={{width:'min(100%,390px)',padding:28,border:'1px solid #293244',borderRadius:18,background:'#111722',textAlign:'center',boxShadow:'0 24px 80px #0008'}}>
+    <div style={{fontSize:22,fontWeight:800,letterSpacing:2,marginBottom:10}}>SHADOW CODE</div>
+    <h2 style={{fontSize:19,margin:'0 0 9px'}}>التحقق الأمني</h2>
+    <p style={{color:'#aab4c5',fontSize:14,lineHeight:1.8,margin:'0 0 20px'}}>أكمل التحقق للمتابعة إلى الموقع. لن نطلبه منك مرة أخرى لمدة ساعة بعد نجاحه.</p>
+    <div id="shadow-turnstile-widget" style={{display:'flex',justifyContent:'center',minHeight:66}}/>
+    {turnstileError&&<p style={{color:'#ff8585',fontSize:12,lineHeight:1.7,marginTop:14}}>{turnstileError}</p>}
+   </div>
+  </div>}
+
   <header>
    <div className="brand"><span className="logo"><Zap size={20}/></span><div><b>SHADOW CODE</b><small>STUDIO</small></div></div>
    <div className="mobile-bot-toolbar"><b className="mobile-bot-name">{active?.name||t("اختر ملف البوت","Select bot file")}</b><button className="mobile-nav-button" onClick={()=>setPage("files")}>{t("الملفات","Files")}</button><button className="mobile-nav-button" onClick={()=>setPage("dashboard")}>{t("لوحة تحكم","Dashboard")}</button><button className="mobile-settings-button" onClick={()=>setShowMobileMenu(v=>!v)} aria-label={t("الإعدادات","Settings")} title={t("الإعدادات","Settings")}><Menu size={19}/></button><button className="mobile-nav-button" onClick={()=>setPage("editor")}>{t("المحرر","Editor")}</button><button className="mobile-run" onClick={()=>hostedRuntimeRef.current?.run()} disabled={!active?.name} title={t("تشغيل","Run")} aria-label={t("تشغيل","Run")}><Play size={17}/></button><button className="mobile-restart" onClick={()=>hostedRuntimeRef.current?.restart()} disabled={!active?.name} title={t("إعادة تشغيل","Restart")} aria-label={t("إعادة تشغيل","Restart")}><RefreshCw size={16}/></button><button className="mobile-stop" onClick={()=>hostedRuntimeRef.current?.stop()} disabled={!active?.name} title={t("إيقاف","Stop")} aria-label={t("إيقاف","Stop")}><Square size={15}/></button></div>
