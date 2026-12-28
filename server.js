@@ -68,7 +68,7 @@ async function ensureRunner(userId){
 function runnerStoragePath(ownerId,key){
  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(ownerId)||typeof key!=='string'||!key||key.length>500)throw new Error('مسار تخزين غير صالح.');
  const parts=key.replace(/\\/g,'/').split('/');
- if(parts.some(part=>!part||part==='.'||part==='..'||part==='node_modules'||part==='.git'||/^\\.env(?:\\.|$)/i.test(part)))throw new Error('مسار تخزين غير مسموح.');
+ if(parts.some(part=>!part||part==='.'||part==='..'||part==='node_modules'||part==='.git'||part.startsWith('.env')))throw new Error('مسار تخزين غير مسموح.');
  return path.join(dataDir,'bot-storage',ownerId,...parts);
 }
 function verifyRunnerStorage(req,res,ownerId){
@@ -82,7 +82,7 @@ async function listRunnerStorage(dir,base=dir){
  const result=[];
  let entries=[];try{entries=await fs.promises.readdir(dir,{withFileTypes:true});}catch{return result;}
  for(const entry of entries){
-  if(entry.name==='node_modules'||entry.name==='.git'||/^\\.env(?:\\.|$)/i.test(entry.name))continue;
+  if(entry.name==='node_modules'||entry.name==='.git'||entry.name.startsWith('.env'))continue;
   const full=path.join(dir,entry.name);
   if(entry.isDirectory())result.push(...await listRunnerStorage(full,base));
   else if(entry.isFile())result.push(path.relative(base,full).split(path.sep).join('/'));
