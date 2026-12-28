@@ -66,7 +66,7 @@ async function ensureRunner(userId){
 }
 
 function runnerStoragePath(ownerId,key){
- if(!/^\d{17,20}$/.test(ownerId)||typeof key!=='string'||!key||key.length>500)throw new Error('مسار تخزين غير صالح.');
+ if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(ownerId)||typeof key!=='string'||!key||key.length>500)throw new Error('مسار تخزين غير صالح.');
  const parts=key.replace(/\\/g,'/').split('/');
  if(parts.some(part=>!part||part==='.'||part==='..'||part==='node_modules'||part==='.git'||/^\\.env(?:\\.|$)/i.test(part)))throw new Error('مسار تخزين غير مسموح.');
  return path.join(dataDir,'bot-storage',ownerId,...parts);
