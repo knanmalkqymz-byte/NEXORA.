@@ -6,7 +6,11 @@ import { once } from 'node:events';
 import { builtinModules } from 'node:module';
 
 const PORT = Number(process.env.PORT || 3000);
-const DATA = process.env.DATA_DIR || '/data';
+const DATA = process.env.DATA_DIR || '/tmp/nexora-data';
+const OWNER_ID = process.env.BOT_OWNER_ID || '';
+const STORAGE_URL = (process.env.NEXORA_STORAGE_URL || '').replace(/\\/$/,'');
+let storageReady = false;
+let storageTimer = null;
 const PROJECT = path.join(DATA, 'project');
 const STATE = path.join(DATA, 'state.json');
 const SECRET = process.env.BOT_CONTROL_SECRET || '';
@@ -21,6 +25,72 @@ const readState = async () => { try{return JSON.parse(await fs.readFile(STATE,'u
 const writeState = async state => {await fs.mkdir(DATA,{recursive:true});await fs.writeFile(STATE,JSON.stringify(state));};
 const safePath = value => {const name=String(value||'').replace(/\\/g,'/');return name&&!name.startsWith('/')&&!name.split('/').some(p=>!p||p==='.'||p==='..')&&!name.split('/').some(p=>['node_modules','.git'].includes(p))&&!/^\.env(?:\.|$)/i.test(name);};
 const log = (name,line) => {const list=output.get(name)||[];list.push(String(line).slice(0,4000));output.set(name,list.slice(-250));console.log('['+name+'] '+String(line).trimEnd());};
+
+function storageHeaders(){return {Authorization:'Bearer '+SECRET,'Content-Type':'application/json'};}
+async function storageCall(url,options={}){
+ if(!STORAGE_URL||!OWNER_ID||!SECRET)throw new Error('إعداد التخزين المشترك غير مكتمل.');
+ const response=await fetch(STORAGE_URL+'/internal/runner-storage/'+encodeURIComponent(OWNER_ID)+url,{...options,headers:{...storageHeaders(),...(options.headers||{})},signal:AbortSignal.timeout(20000)});
+ const data=await response.json().catch(()=>({}));
+ if(!response.ok)throw new Error(data.error||'تعذر الاتصال بالتخزين المشترك.');
+ return data;
+}
+async function localFiles(dir=DATA,base=DATA){
+ let result=[];let entries=[];try{entries=await fs.readdir(dir,{withFileTypes:true});}catch{return result;}
+ for(const entry of entries){
+  if(entry.name==='node_modules'||entry.name==='.git')continue;
+  const full=path.join(dir,entry.name);
+  if(entry.isDirectory())result.push(...await localFiles(full,base));
+  else if(entry.isFile())result.push({key:path.relative(base,full).split(path.sep).join('/'),full});
+ }
+ return result;
+}
+async function ensureStorageReady(){
+ if(storageReady)return;
+ await fs.mkdir(DATA,{recursive:true});
+ const remote=(await storageCall('/list')).files||[];
+ const local=await localFiles();
+ if(local.length){
+  const localKeys=new Set(local.map(file=>file.key));
+  for(const file of local){
+   const content=await fs.readFile(file.full);
+   await storageCall('/file',{method:'PUT',body:JSON.stringify({key:file.key,content:content.toString('base64')})});
+  }
+  for(const key of remote)if(!localKeys.has(key))await storageCall('/file?key='+encodeURIComponent(key),{method:'DELETE'});
+ }else{
+  for(const key of remote){
+   const data=await storageCall('/file?key='+encodeURIComponent(key));
+   const target=path.join(DATA,...key.split('/'));
+   await fs.mkdir(path.dirname(target),{recursive:true});
+   await fs.writeFile(target,Buffer.from(data.content,'base64'));
+  }
+ }
+ storageReady=true;
+ if(!storageTimer){storageTimer=setInterval(()=>syncStorage().catch(error=>log('storage','تعذر مزامنة البيانات: '+error.message)),15000);storageTimer.unref?.();}
+ await restoreSavedBots();
+}
+let syncPromise=null;
+async function syncStorage(){
+ if(!storageReady)return;
+ if(syncPromise)return syncPromise;
+ syncPromise=(async()=>{
+  const local=await localFiles(),localKeys=new Set(local.map(file=>file.key));
+  for(const file of local){
+   const content=await fs.readFile(file.full);
+   await storageCall('/file',{method:'PUT',body:JSON.stringify({key:file.key,content:content.toString('base64')})});
+  }
+  const remote=(await storageCall('/list')).files||[];
+  for(const key of remote)if(!localKeys.has(key))await storageCall('/file?key='+encodeURIComponent(key),{method:'DELETE'});
+ })().finally(()=>{syncPromise=null;});
+ return syncPromise;
+}
+async function restoreSavedBots(){
+ const state=await readState();
+ for(const entry of (state.entries||[]).slice(0,MAX_BOTS)){
+  if(running.has(entry))continue;
+  try{await startBot(entry);}catch(error){log(entry,'تعذر الاستعادة بعد إعادة التشغيل: '+error.message);}
+ }
+}
+
 
 async function writeProject(files) {
   if(!Array.isArray(files)||files.length>120)throw new Error('قائمة الملفات غير صالحة.');
@@ -100,9 +170,9 @@ async function startBot(entryFile) {
   running.set(entryFile,child);log(entryFile,'بدأ التشغيل في Railway.');
   child.stdout.on('data',d=>log(entryFile,d.toString()));
   child.stderr.on('data',d=>log(entryFile,d.toString()));
-  child.on('close',async code=>{const wasCurrent=running.get(entryFile)===child;if(!wasCurrent)return;running.delete(entryFile);log(entryFile,'انتهت العملية. exit='+code+' (لن تتم إعادة التشغيل تلقائياً).');try{const state=await readState();state.entries=(state.entries||[]).filter(name=>name!==entryFile);await writeState(state);}catch(error){log(entryFile,'تعذر تحديث حالة التشغيل: '+error.message);}});
+  child.on('close',async code=>{const wasCurrent=running.get(entryFile)===child;if(!wasCurrent)return;running.delete(entryFile);log(entryFile,'انتهت العملية. exit='+code+' (لن تتم إعادة التشغيل تلقائياً).');try{const state=await readState();state.entries=(state.entries||[]).filter(name=>name!==entryFile);await writeState(state);await syncStorage().catch(error=>log('storage',error.message));}catch(error){log(entryFile,'تعذر تحديث حالة التشغيل: '+error.message);}});
   child.on('error',error=>{if(running.get(entryFile)===child)running.delete(entryFile);log(entryFile,'خطأ: '+error.message);});
-  const state=await readState();state.entries=[...new Set([...(state.entries||[]),entryFile])];await writeState(state);
+  const state=await readState();state.entries=[...new Set([...(state.entries||[]),entryFile])];await writeState(state);await syncStorage().catch(error=>log('storage',error.message));
   return {entryFile,pid:child.pid,status:'running'};
 }
 
@@ -120,15 +190,19 @@ async function route(req,res) {
   try{
     if(req.url==='/control/env'&&req.method==='GET')return json(res,200,{variables:readUserEnvironment()});
     if(req.url==='/control/sync'&&req.method==='POST'){
-      const body=await readBody(req);await writeProject(body.files);depsPromise=null;return json(res,200,{ok:true,files:body.files.length});
+      await ensureStorageReady();
+      const body=await readBody(req);await writeProject(body.files);depsPromise=null;await syncStorage();return json(res,200,{ok:true,files:body.files.length});
     }
     if(req.url==='/control/start'&&req.method==='POST'){
+      await ensureStorageReady();
       const body=await readBody(req);return json(res,200,await startBot(body.entryFile));
     }
     if(req.url==='/control/stop'&&req.method==='POST'){
+      await ensureStorageReady();
       const body=await readBody(req);return json(res,200,await stopBot(body.entryFile));
     }
     if(req.url==='/control/status'&&req.method==='GET'){
+      await ensureStorageReady();
       return json(res,200,{bots:[...running.keys()].map(entryFile=>({entryFile,status:'running',pid:running.get(entryFile)?.pid??null})),unlimited:true});
     }
     if(req.url.startsWith('/control/logs')&&req.method==='GET'){
@@ -141,11 +215,7 @@ async function route(req,res) {
 
 const server=http.createServer((req,res)=>route(req,res));
 await fs.mkdir(DATA,{recursive:true});
-server.listen(PORT,'0.0.0.0',async()=>{
+server.listen(PORT,'0.0.0.0',()=>{
   console.log('NEXORA BOT RUNTIME listening on '+PORT);
-  const state=await readState();
-  for(const entry of (state.entries||[]).slice(0,MAX_BOTS)){
-    try{await startBot(entry);}catch(error){log(entry,'تعذر الاستعادة بعد إعادة التشغيل: '+error.message);}
-  }
 });
-process.on('SIGTERM',()=>{for(const child of running.values())child.kill('SIGTERM');server.close(()=>process.exit(0));});
+process.on('SIGTERM',async()=>{try{await syncStorage();}catch(error){console.error('Final storage sync failed:',error.message);}for(const child of running.values())child.kill('SIGTERM');server.close(()=>process.exit(0));});
