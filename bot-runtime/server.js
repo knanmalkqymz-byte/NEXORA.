@@ -37,7 +37,7 @@ async function storageCall(url,options={}){
 async function localFiles(dir=DATA,base=DATA){
  let result=[];let entries=[];try{entries=await fs.readdir(dir,{withFileTypes:true});}catch{return result;}
  for(const entry of entries){
-  if(entry.name==='node_modules'||entry.name==='.git'||/^\\.env(?:\\.|$)/i.test(entry.name))continue;
+  if(entry.name==='node_modules'||entry.name==='.git'||entry.name.startsWith('.env'))continue;
   const full=path.join(dir,entry.name);
   if(entry.isDirectory())result.push(...await localFiles(full,base));
   else if(entry.isFile())result.push({key:path.relative(base,full).split(path.sep).join('/'),full});
@@ -120,7 +120,7 @@ async function installDependencies() {
   const discovered=new Set();
   const scan=async dir=>{
     for(const entry of await fs.readdir(dir,{withFileTypes:true})){
-      if(entry.name==='node_modules'||entry.name==='.git')continue;
+      if(entry.name==='node_modules'||entry.name==='.git'||entry.name.startsWith('.env'))continue;
       const full=path.join(dir,entry.name);
       if(entry.isDirectory()){await scan(full);continue;}
       if(!/\.(?:js|mjs|cjs|jsx|ts|mts|cts|tsx)$/i.test(entry.name))continue;
