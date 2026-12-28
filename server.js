@@ -14,6 +14,28 @@ app.use((req,res,next)=>{res.setHeader('Cross-Origin-Opener-Policy','same-origin
 app.use(cors({origin(origin,cb){if(!origin||!allowedOrigins.length||allowedOrigins.includes(origin))return cb(null,true);cb(new Error('Origin not allowed'));}}));
 app.use(express.json({limit:'20mb'}));
 
+app.post('/api/turnstile/verify',async(req,res)=>{
+ const token=String(req.body?.token||'');
+ const secret=process.env.TURNSTILE_SECRET_KEY||'';
+ if(!secret)return res.status(503).json({ok:false,error:'إعداد التحقق غير مكتمل على الخادم.'});
+ if(!token||token.length>4096)return res.status(400).json({ok:false,error:'رمز التحقق غير صالح.'});
+ try{
+  const body=new URLSearchParams({secret,response:token});
+  const remoteIp=String(req.headers['cf-connecting-ip']||req.ip||'').trim();
+  if(remoteIp)body.set('remoteip',remoteIp);
+  const check=await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body});
+  const result=await check.json().catch(()=>({}));
+  if(!check.ok||!result.success||result.hostname!=='nexora-102.pages.dev'){
+   return res.status(403).json({ok:false,error:'تعذر تأكيد التحقق. أعد المحاولة.'});
+  }
+  return res.json({ok:true});
+ }catch(error){
+  console.error('Turnstile verification failed:',error.message);
+  return res.status(502).json({ok:false,error:'تعذر الاتصال بخدمة التحقق.'});
+ }
+});
+
+
 const SUPABASE_URL=(process.env.SUPABASE_URL||'https://jjrzksdtgoydxwvcgtzi.supabase.co').replace(/\/$/,'');
 const readRegistry=()=>{try{return JSON.parse(fs.readFileSync(registryPath,'utf8'));}catch{return {}; }};
 const saveRegistry=data=>{fs.mkdirSync(dataDir,{recursive:true});const temp=registryPath+'.tmp';fs.writeFileSync(temp,JSON.stringify(data));fs.renameSync(temp,registryPath);};
