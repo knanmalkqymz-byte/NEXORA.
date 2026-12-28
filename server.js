@@ -12,7 +12,7 @@ const registryPath=path.join(dataDir,'bot-runners.json'),allowedOrigins=(process
 let interfaceMode='not-ready';
 app.use((req,res,next)=>{res.setHeader('Cross-Origin-Opener-Policy','same-origin');res.setHeader('Cross-Origin-Embedder-Policy','require-corp');res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','strict-origin-when-cross-origin');next();});
 app.use(cors({origin(origin,cb){if(!origin||!allowedOrigins.length||allowedOrigins.includes(origin))return cb(null,true);cb(new Error('Origin not allowed'));}}));
-app.use(express.json({limit:'8mb'}));
+app.use(express.json({limit:'20mb'}));
 
 const SUPABASE_URL=(process.env.SUPABASE_URL||'https://jjrzksdtgoydxwvcgtzi.supabase.co').replace(/\/$/,'');
 const readRegistry=()=>{try{return JSON.parse(fs.readFileSync(registryPath,'utf8'));}catch{return {}; }};
@@ -82,7 +82,7 @@ async function listRunnerStorage(dir,base=dir){
  const result=[];
  let entries=[];try{entries=await fs.promises.readdir(dir,{withFileTypes:true});}catch{return result;}
  for(const entry of entries){
-  if(entry.name==='node_modules'||entry.name==='.git')continue;
+  if(entry.name==='node_modules'||entry.name==='.git'||/^\\.env(?:\\.|$)/i.test(entry.name))continue;
   const full=path.join(dir,entry.name);
   if(entry.isDirectory())result.push(...await listRunnerStorage(full,base));
   else if(entry.isFile())result.push(path.relative(base,full).split(path.sep).join('/'));
