@@ -37,7 +37,7 @@ async function storageCall(url,options={}){
 async function localFiles(dir=DATA,base=DATA){
  let result=[];let entries=[];try{entries=await fs.readdir(dir,{withFileTypes:true});}catch{return result;}
  for(const entry of entries){
-  if(entry.name==='node_modules'||entry.name==='.git')continue;
+  if(entry.name==='node_modules'||entry.name==='.git'||/^\\.env(?:\\.|$)/i.test(entry.name))continue;
   const full=path.join(dir,entry.name);
   if(entry.isDirectory())result.push(...await localFiles(full,base));
   else if(entry.isFile())result.push({key:path.relative(base,full).split(path.sep).join('/'),full});
@@ -66,7 +66,7 @@ async function ensureStorageReady(){
  }
  storageReady=true;
  if(!storageTimer){storageTimer=setInterval(()=>syncStorage().catch(error=>log('storage','تعذر مزامنة البيانات: '+error.message)),15000);storageTimer.unref?.();}
- await restoreSavedBots();
+ restoreSavedBots().catch(error=>log('storage','تعذرت استعادة البوتات: '+error.message));
 }
 let syncPromise=null;
 async function syncStorage(){
