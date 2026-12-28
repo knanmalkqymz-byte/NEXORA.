@@ -37,7 +37,7 @@ async function ensureRunner(userId){
  const registry=readRegistry();if(registry[userId])return registry[userId];
  if(locks.has(userId))return locks.get(userId);
  const task=(async()=>{
-  const projectId=process.env.RAILWAY_PROJECT_ID,environmentId=process.env.RAILWAY_ENVIRONMENT_ID,repo=process.env.BOT_RUNTIME_REPO||'knanmalkqymz-byte/NEXORA.',branch=process.env.BOT_RUNTIME_BRANCH||'main';
+  const projectId=process.env.RAILWAY_PROJECT_ID,environmentId=process.env.RAILWAY_ENVIRONMENT_ID,repo=process.env.BOT_RUNTIME_REPO||'knanmalkqymz-byte/NEXORA.',branch=process.env.BOT_RUNTIME_BRANCH||'fix/shared-runner-storage';
   if(!projectId||!environmentId)throw new Error('إعدادات مشروع Railway ناقصة في nexora-web.');
   const suffix=crypto.createHash('sha256').update(userId).digest('hex').slice(0,10),name='nexora-bot-'+suffix,secret=crypto.randomBytes(32).toString('hex');
   let service;
