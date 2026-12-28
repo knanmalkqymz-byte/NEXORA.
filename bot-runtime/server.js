@@ -8,7 +8,7 @@ import { builtinModules } from 'node:module';
 const PORT = Number(process.env.PORT || 3000);
 const DATA = process.env.DATA_DIR || '/tmp/nexora-data';
 const OWNER_ID = process.env.BOT_OWNER_ID || '';
-const STORAGE_URL = (process.env.NEXORA_STORAGE_URL || '').replace(/\\/$/,'');
+const STORAGE_URL = (process.env.NEXORA_STORAGE_URL || 'https://nexora-web-production-488940f7.up.railway.app').replace(/\/$/,'');
 let storageReady = false;
 let storageTimer = null;
 const PROJECT = path.join(DATA, 'project');
