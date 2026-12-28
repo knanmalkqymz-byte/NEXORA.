@@ -51,8 +51,8 @@ async function ensureRunner(userId){
    if(!service)throw error;
   }
   await railway('mutation($serviceId:String!,$environmentId:String!,$input:ServiceInstanceUpdateInput!){serviceInstanceUpdate(serviceId:$serviceId,environmentId:$environmentId,input:$input)}',{serviceId:service.id,environmentId,input:{rootDirectory:'/bot-runtime',buildCommand:'npm install --omit=dev',startCommand:'npm start',healthcheckPath:'/health',healthcheckTimeout:100,restartPolicyType:'ALWAYS',restartPolicyMaxRetries:10,sleepApplication:false}});
-  await railway('mutation($input:VolumeCreateInput!){volumeCreate(input:$input){id}}',{input:{projectId,serviceId:service.id,mountPath:'/data'}});
-  await railway('mutation($input:VariableCollectionUpsertInput!){variableCollectionUpsert(input:$input)}',{input:{projectId,environmentId,serviceId:service.id,variables:{BOT_OWNER_ID:userId,BOT_CONTROL_SECRET:secret,DATA_DIR:'/data',PORT:'3000'}}});
+  // لا تنشئ Volume لكل عضو؛ بيانات كل عضو تحفظ في تخزين nexora-web المشترك.
+  await railway('mutation($input:VariableCollectionUpsertInput!){variableCollectionUpsert(input:$input)}',{input:{projectId,environmentId,serviceId:service.id,variables:{BOT_OWNER_ID:userId,BOT_CONTROL_SECRET:secret,DATA_DIR:'/tmp/nexora-data',NEXORA_STORAGE_URL:process.env.NEXORA_STORAGE_URL||'https://nexora-web-production-488940f7.up.railway.app',PORT:'3000'}}});
   const domainData=await railway('mutation($input:ServiceDomainCreateInput!){serviceDomainCreate(input:$input){domain}}',{input:{serviceId:service.id,environmentId,targetPort:3000}});
   const domain=domainData.serviceDomainCreate.domain;
   await railway('mutation($serviceId:String!,$environmentId:String!){serviceInstanceDeployV2(serviceId:$serviceId,environmentId:$environmentId)}',{serviceId:service.id,environmentId});
@@ -64,6 +64,62 @@ async function ensureRunner(userId){
  })().finally(()=>locks.delete(userId));
  locks.set(userId,task);return task;
 }
+
+function runnerStoragePath(ownerId,key){
+ if(!/^\\d{17,20}$/.test(ownerId)||typeof key!=='string'||!key||key.length>500)throw new Error('مسار تخزين غير صالح.');
+ const parts=key.replace(/\\\\/g,'/').split('/');
+ if(parts.some(part=>!part||part==='.'||part==='..'||part==='node_modules'||part==='.git'||/^\\.env(?:\\.|$)/i.test(part)))throw new Error('مسار تخزين غير مسموح.');
+ return path.join(dataDir,'bot-storage',ownerId,...parts);
+}
+function verifyRunnerStorage(req,res,ownerId){
+ const record=readRegistry()[ownerId],provided=String(req.headers.authorization||'').replace(/^Bearer /,'');
+ if(!record?.secret||!provided||provided.length!==record.secret.length||!crypto.timingSafeEqual(Buffer.from(provided),Buffer.from(record.secret))){
+  res.status(401).json({error:'غير مصرح.'});return false;
+ }
+ return true;
+}
+async function listRunnerStorage(dir,base=dir){
+ const result=[];
+ let entries=[];try{entries=await fs.promises.readdir(dir,{withFileTypes:true});}catch{return result;}
+ for(const entry of entries){
+  if(entry.name==='node_modules'||entry.name==='.git')continue;
+  const full=path.join(dir,entry.name);
+  if(entry.isDirectory())result.push(...await listRunnerStorage(full,base));
+  else if(entry.isFile())result.push(path.relative(base,full).split(path.sep).join('/'));
+ }
+ return result;
+}
+app.get('/internal/runner-storage/:ownerId/list',async(req,res)=>{
+ const ownerId=String(req.params.ownerId||'');
+ if(!verifyRunnerStorage(req,res,ownerId))return;
+ try{const dir=path.join(dataDir,'bot-storage',ownerId);res.json({files:await listRunnerStorage(dir)});}
+ catch(error){res.status(500).json({error:'تعذر قراءة التخزين.'});}
+});
+app.get('/internal/runner-storage/:ownerId/file',async(req,res)=>{
+ const ownerId=String(req.params.ownerId||'');
+ if(!verifyRunnerStorage(req,res,ownerId))return;
+ try{const file=runnerStoragePath(ownerId,String(req.query.key||''));const content=await fs.promises.readFile(file);res.json({content:content.toString('base64')});}
+ catch(error){res.status(error.code==='ENOENT'?404:400).json({error:'الملف غير موجود أو المسار غير صالح.'});}
+});
+app.put('/internal/runner-storage/:ownerId/file',async(req,res)=>{
+ const ownerId=String(req.params.ownerId||'');
+ if(!verifyRunnerStorage(req,res,ownerId))return;
+ try{
+  const key=String(req.body?.key||''),content=String(req.body?.content||'');
+  if(content.length>12*1024*1024)throw new Error('حجم الملف أكبر من الحد المسموح.');
+  const file=runnerStoragePath(ownerId,key),bytes=Buffer.from(content,'base64');
+  await fs.promises.mkdir(path.dirname(file),{recursive:true});
+  const temp=file+'.tmp';await fs.promises.writeFile(temp,bytes);await fs.promises.rename(temp,file);
+  res.json({ok:true});
+ }catch(error){res.status(400).json({error:error.message||'تعذر حفظ الملف.'});}
+});
+app.delete('/internal/runner-storage/:ownerId/file',async(req,res)=>{
+ const ownerId=String(req.params.ownerId||'');
+ if(!verifyRunnerStorage(req,res,ownerId))return;
+ try{const file=runnerStoragePath(ownerId,String(req.query.key||''));await fs.promises.rm(file,{force:true});res.json({ok:true});}
+ catch(error){res.status(400).json({error:'تعذر حذف الملف.'});}
+});
+
 async function runnerRequest(record,route,body){
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),120000);
  try{
