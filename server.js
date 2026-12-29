@@ -21,11 +21,10 @@ app.post('/api/turnstile/verify',async(req,res)=>{
  if(!token||token.length>4096)return res.status(400).json({ok:false,error:'رمز التحقق غير صالح.'});
  try{
   const body=new URLSearchParams({secret,response:token});
-  const remoteIp=String(req.headers['cf-connecting-ip']||req.ip||'').trim();
-  if(remoteIp)body.set('remoteip',remoteIp);
   const check=await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body});
   const result=await check.json().catch(()=>({}));
   if(!check.ok||!result.success||result.hostname!=='nexora-102.pages.dev'){
+   console.warn('Turnstile rejected:',JSON.stringify({httpStatus:check.status,success:Boolean(result.success),errorCodes:result['error-codes']||[],hostname:result.hostname||null,action:result.action||null}));
    return res.status(403).json({ok:false,error:'تعذر تأكيد التحقق. أعد المحاولة.'});
   }
   return res.json({ok:true});
