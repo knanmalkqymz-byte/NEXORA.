@@ -690,7 +690,7 @@ async function signOut(){if(supabase)await supabase.auth.signOut();setUser(null)
    <button className="ghost" onClick={()=>setLang(ar?'en':'ar')}><Languages size={16}/>{ar?'EN':'عربي'}</button>
    <button className="ghost" onClick={()=>setShowNew(true)}><FilePlus2 size={16}/><span className="header-label">{t('ملف جديد','New file')}</span></button>
    <button className="run" onClick={()=>hostedRuntimeRef.current?.run()}><Play size={14}/>{t('تشغيل 24/7','Run 24/7')}</button>
-   <a className="mobile-server-top" href="https://discord.gg/Raka8B3MT" target="_blank" rel="noreferrer">{t("رابط سيرفر الدسكورد","Discord server link")}</a>
+   <a className="mobile-server-top" href="https://discord.gg/b5znSqrxKK" target="_blank" rel="noreferrer">{t("رابط سيرفر الدسكورد","Discord server link")}</a>
    
   </header>
   {showQuickOpen&&<div className="shortcut-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setShowQuickOpen(false);}}>
@@ -742,7 +742,7 @@ async function signOut(){if(supabase)await supabase.auth.signOut();setUser(null)
    <button onClick={()=>{saveWorkspaceNow();setShowMobileMenu(false)}}><Save size={18}/><span>{t('حفظ مساحة العمل الآن','Save workspace now')}</span></button>
    <button onClick={()=>{setPage('dashboard');setShowMobileMenu(false)}}><Code2 size={18}/><span>{t('لوحة التحكم','Dashboard')}</span></button>
    <button onClick={()=>{setLang(ar?'en':'ar');setShowMobileMenu(false)}}><Languages size={18}/><span>{ar?'English':'العربية'}</span></button>
-   <a className="mobile-server-link" href="https://discord.gg/Raka8B3MT" target="_blank" rel="noreferrer"><ExternalLink size={18}/><span>{t('سيرفر الدعم','Support server')}</span></a>
+   <a className="mobile-server-link" href="https://discord.gg/b5znSqrxKK" target="_blank" rel="noreferrer"><ExternalLink size={18}/><span>{t('سيرفر الدعم','Support server')}</span></a>
    <div className="mobile-menu-status"><span>{user?t('الحساب متصل','Account connected'):t('وضع محلي','Local mode')}</span><span>{theme==='dark'?t('المظهر الداكن','Dark theme'):t('المظهر الفاتح','Light theme')}</span></div>
    {user&&<button className="mobile-menu-logout" onClick={()=>{signOut();setShowMobileMenu(false)}}><X size={18}/><span>{t('تسجيل الخروج','Sign out')}</span></button>}
   </nav></div>}
