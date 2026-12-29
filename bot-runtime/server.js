@@ -158,30 +158,89 @@ async function installDependencies() {
 async function ensureDependencies(){if(!depsPromise)depsPromise=installDependencies().catch(error=>{depsPromise=null;throw error;});await depsPromise;}
 
 function readUserEnvironment(){try{const value=JSON.parse(process.env.BOT_ENV_JSON||'{}');return value&&typeof value==='object'&&!Array.isArray(value)?value:{};}catch{return {};}}
+const botLocks = new Map();
+async function withBotLock(entryFile, action) {
+  const previous = botLocks.get(entryFile) || Promise.resolve();
+  let release;
+  const current = new Promise(resolve => { release = resolve; });
+  botLocks.set(entryFile, current);
+  await previous.catch(() => {});
+  try {
+    return await action();
+  } finally {
+    release();
+    if (botLocks.get(entryFile) === current) botLocks.delete(entryFile);
+  }
+}
+
 async function startBot(entryFile) {
-  if(!safePath(entryFile)||! /\.(?:js|mjs|cjs)$/i.test(entryFile))throw new Error('اختر ملف JavaScript صالحاً.');
-  if(running.size>=MAX_BOTS&&!running.has(entryFile))throw new Error('الحد الأقصى 4 بوتات لكل مساحة تشغيل.');
-  await fs.access(path.join(PROJECT,entryFile));
-  if(running.has(entryFile))await stopBot(entryFile);
-  await ensureDependencies();
-  const {BOT_CONTROL_SECRET,BOT_OWNER_ID,BOT_ENV_JSON,...botEnvironment}=process.env;
-  const userEnvironment=readUserEnvironment();
-  const child=spawn(process.execPath,[entryFile],{cwd:PROJECT,env:{...botEnvironment,...userEnvironment,NODE_ENV:'production'},stdio:['ignore','pipe','pipe']});
-  running.set(entryFile,child);log(entryFile,'بدأ التشغيل في Railway.');
-  child.stdout.on('data',d=>log(entryFile,d.toString()));
-  child.stderr.on('data',d=>log(entryFile,d.toString()));
-  child.on('close',async code=>{const wasCurrent=running.get(entryFile)===child;if(!wasCurrent)return;running.delete(entryFile);log(entryFile,'انتهت العملية. exit='+code+' (لن تتم إعادة التشغيل تلقائياً).');try{const state=await readState();state.entries=(state.entries||[]).filter(name=>name!==entryFile);await writeState(state);await syncStorage().catch(error=>log('storage',error.message));}catch(error){log(entryFile,'تعذر تحديث حالة التشغيل: '+error.message);}});
-  child.on('error',error=>{if(running.get(entryFile)===child)running.delete(entryFile);log(entryFile,'خطأ: '+error.message);});
-  const state=await readState();state.entries=[...new Set([...(state.entries||[]),entryFile])];await writeState(state);await syncStorage().catch(error=>log('storage',error.message));
-  return {entryFile,pid:child.pid,status:'running'};
+  return withBotLock(entryFile, async () => {
+    if (!safePath(entryFile) || ! /\\.(?:js|mjs|cjs)$/i.test(entryFile)) throw new Error('اختر ملف JavaScript صالحاً.');
+    const existing = running.get(entryFile);
+    if (existing && existing.exitCode === null && !existing.killed) {
+      return { entryFile, pid: existing.pid, status: 'running', alreadyRunning: true };
+    }
+    if (existing) running.delete(entryFile);
+    if (running.size >= MAX_BOTS && !running.has(entryFile)) throw new Error('الحد الأقصى 4 بوتات لكل مساحة تشغيل.');
+    await fs.access(path.join(PROJECT, entryFile));
+    await ensureDependencies();
+
+    const { BOT_CONTROL_SECRET, BOT_OWNER_ID, BOT_ENV_JSON, ...botEnvironment } = process.env;
+    const userEnvironment = readUserEnvironment();
+    const child = spawn(process.execPath, [entryFile], {
+      cwd: PROJECT,
+      env: { ...botEnvironment, ...userEnvironment, NODE_ENV: 'production' },
+      stdio: ['ignore', 'pipe', 'pipe']
+    });
+
+    running.set(entryFile, child);
+    log(entryFile, 'بدأ التشغيل في Railway.');
+    child.stdout.on('data', d => log(entryFile, d.toString()));
+    child.stderr.on('data', d => log(entryFile, d.toString()));
+    child.on('close', async code => {
+      const wasCurrent = running.get(entryFile) === child;
+      if (!wasCurrent) return;
+      running.delete(entryFile);
+      log(entryFile, 'انتهت العملية. exit=' + code + ' (لن تتم إعادة التشغيل تلقائياً).');
+      try {
+        const state = await readState();
+        state.entries = (state.entries || []).filter(name => name !== entryFile);
+        await writeState(state);
+        await syncStorage().catch(error => log('storage', error.message));
+      } catch (error) {
+        log(entryFile, 'تعذر تحديث حالة التشغيل: ' + error.message);
+      }
+    });
+    child.on('error', error => {
+      if (running.get(entryFile) === child) running.delete(entryFile);
+      log(entryFile, 'خطأ: ' + error.message);
+    });
+
+    const state = await readState();
+    state.entries = [...new Set([...(state.entries || []), entryFile])];
+    await writeState(state);
+    await syncStorage().catch(error => log('storage', error.message));
+    return { entryFile, pid: child.pid, status: 'running', alreadyRunning: false };
+  });
 }
 
 async function stopBot(entryFile) {
-  const state=await readState();state.entries=(state.entries||[]).filter(name=>name!==entryFile);await writeState(state);
-  const child=running.get(entryFile);
-  if(child){child.kill('SIGTERM');await Promise.race([once(child,'close'),new Promise(resolve=>setTimeout(resolve,2500))]);if(running.get(entryFile)===child)child.kill('SIGKILL');}
-  running.delete(entryFile);
-  return {entryFile,status:'stopped'};
+  return withBotLock(entryFile, async () => {
+    const state = await readState();
+    state.entries = (state.entries || []).filter(name => name !== entryFile);
+    await writeState(state);
+    const child = running.get(entryFile);
+    if (child) {
+      child.kill('SIGTERM');
+      await Promise.race([
+        once(child, 'close'),
+        new Promise(resolve => setTimeout(resolve, 2500))
+      ]);
+      if (running.get(entryFile) === child) child.kill('SIGKILL');
+      if (running.get(entryFile) === child) running.delete(entryFile);
+    }
+    return { entryFile, status: 'stopped' };
+  });
 }
 
 async function route(req,res) {
