@@ -174,6 +174,7 @@ async function withBotLock(entryFile, action) {
 }
 
 async function startBot(entryFile) {
+  entryFile = String(entryFile || '').trim().replace(/\\\\/g, '/').replace(/^(?:\\.\\/)+/, '').replace(/\\/{2,}/g, '/');
   return withBotLock(entryFile, async () => {
     if (!safePath(entryFile) || ! /\\.(?:js|mjs|cjs)$/i.test(entryFile)) throw new Error('اختر ملف JavaScript صالحاً.');
     const existing = running.get(entryFile);
