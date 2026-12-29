@@ -639,7 +639,7 @@ async function signOut(){if(supabase)await supabase.auth.signOut();setUser(null)
      theme:'dark',
      callback:async(token)=>{
       try{
-        const configuredBase=(import.meta.env.VITE_API_URL||'').trim().replace(/\/$/,'');
+        const configuredBase=(import.meta.env.VITE_API_URL||'https://nexora-web-production-488940f7.up.railway.app').trim().replace(/\/$/,'');
        const apiBase=configuredBase.endsWith('/api')?configuredBase:configuredBase?configuredBase+'/api':'/api';
        const response=await fetch(apiBase+'/turnstile/verify',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token})});
        const data=await response.json().catch(()=>({}));
