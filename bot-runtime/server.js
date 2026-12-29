@@ -174,9 +174,13 @@ async function withBotLock(entryFile, action) {
 }
 
 async function startBot(entryFile) {
-  entryFile = String(entryFile || '').trim().replace(/\\\\/g, '/').replace(/^(?:\\.\\/)+/, '').replace(/\\/{2,}/g, '/');
+  entryFile = String(entryFile || '').trim().replaceAll('\\', '/');
+  while (entryFile.startsWith('./')) entryFile = entryFile.slice(2);
+  entryFile = entryFile.split('/').filter(part => part && part !== '.').join('/');
   return withBotLock(entryFile, async () => {
-    if (!safePath(entryFile) || ! /\\.(?:js|mjs|cjs)$/i.test(entryFile)) throw new Error('اختر ملف JavaScript صالحاً.');
+    const lowerEntryFile = entryFile.toLowerCase();
+    const validExtension = lowerEntryFile.endsWith('.js') || lowerEntryFile.endsWith('.mjs') || lowerEntryFile.endsWith('.cjs');
+    if (!safePath(entryFile) || !validExtension) throw new Error('اختر ملف JavaScript صالحاً.');
     const existing = running.get(entryFile);
     if (existing && existing.exitCode === null && !existing.killed) {
       return { entryFile, pid: existing.pid, status: 'running', alreadyRunning: true };
