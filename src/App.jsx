@@ -613,7 +613,7 @@ async function signOut(){if(supabase)await supabase.auth.signOut();setUser(null)
    const id=Date.now();
    setMessages(v=>[...v,{id,q,a:t('جارٍ التفكير...','Thinking...')}]);setQuestion('');setAiLoading(true);
    try{
-     const configuredBase=(import.meta.env.VITE_API_URL||'').trim().replace(/\/$/,'');
+     const configuredBase=(import.meta.env.VITE_API_URL||'https://nexora-web-production-488940f7.up.railway.app').trim().replace(/\/$/,'');
      const apiBase=configuredBase.endsWith('/api') ? configuredBase : configuredBase ? configuredBase+'/api' : '/api';
      const {data:{session}}=await supabase.auth.getSession();
      if(!session?.access_token)throw new Error('انتهت جلسة الدخول. سجّل الدخول من جديد.');
